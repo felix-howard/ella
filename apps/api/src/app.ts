@@ -6,6 +6,7 @@ import { errorHandler } from './middleware/error-handler'
 import { clerkMiddleware, authMiddleware } from './middleware/auth'
 import { deprecationHeadersMiddleware } from './middleware/deprecation'
 import { config } from './lib/config'
+import { printRequestLog } from './lib/request-log'
 import { healthRoute } from './routes/health'
 import { clientsRoute } from './routes/clients'
 import { casesRoute } from './routes/cases'
@@ -50,6 +51,7 @@ import { campaignsRoute } from './routes/campaigns'
 import { clientGroupsRoute } from './routes/client-groups'
 import { agreementsStaffRoute, agreementsPublicRoute } from './routes/agreements'
 import { publicPaymentsRoute, publicQuotesRoute } from './routes/payments'
+import { tipLogPublicRoute } from './routes/tip-log/public'
 import { agreementTemplatesRoute } from './routes/agreement-templates'
 import { leadMessagesRoute } from './routes/leads/messages'
 import { activityRoute } from './routes/activity'
@@ -66,7 +68,7 @@ const app = new OpenAPIHono()
 app.onError(errorHandler)
 
 // Middleware
-app.use('*', logger())
+app.use('*', logger(printRequestLog))
 app.use(
   '*',
   cors({
@@ -105,6 +107,7 @@ app.route('/public/agreements', agreementsPublicRoute) // Public signing endpoin
 app.route('/public/nda', agreementsPublicRoute) // Alias retained for back-compat with existing customer SMS links
 app.route('/public/pay', publicPaymentsRoute) // Public deposit payment endpoints (payToken-based, no auth)
 app.route('/public/quote', publicQuotesRoute) // Public sent pricing-quote pay endpoints (payToken-based, no auth)
+app.route('/public/tips', tipLogPublicRoute) // Personal tip page of a nail tech (token-based, no auth)
 app.route('/contractor-intake', contractorIntakeRoute)
 app.route('/billing', billingRoute)
 app.route('/coupons', couponsRoute) // Coupon CRUD + Stripe sync (auth+requireAdminOrManager, org-scoped)

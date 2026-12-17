@@ -64,6 +64,20 @@ export function yearTotals(rows: TipAmountRow[], year: number): TipYearTotals {
   }
 }
 
+/**
+ * The first day a tech is expected to have logged: the day the log was set up, or
+ * the first logged day when the tech filled in earlier ones.
+ */
+export function trackedFrom(
+  logCreatedAt: Date,
+  firstEntryDate: Date | null,
+  timezone: string
+): WorkDate {
+  const setUpOn = localToday(logCreatedAt, timezone)
+  const firstLogged = firstEntryDate ? workDateFromDb(firstEntryDate) : setUpOn
+  return firstLogged < setUpOn ? firstLogged : setUpOn
+}
+
 /** Days from `from` to `to`, both included, with neither tips nor a day off */
 export function missingDays(
   rows: Pick<TipAmountRow, 'workDate'>[],

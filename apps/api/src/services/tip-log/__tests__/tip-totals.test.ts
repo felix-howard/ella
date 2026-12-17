@@ -2,7 +2,7 @@ import { Prisma } from '@ella/db'
 import { describe, expect, it } from 'vitest'
 import { parseTipAmount } from '../tip-amounts'
 import { workDateToDb } from '../tip-dates'
-import { missingDays, monthTotals, onTimeLogging, yearTotals } from '../tip-totals'
+import { missingDays, monthTotals, onTimeLogging, trackedFrom, yearTotals } from '../tip-totals'
 
 const row = (date: string, cash: string, card: string) => ({
   workDate: workDateToDb(date),
@@ -97,5 +97,21 @@ describe('onTimeLogging', () => {
 
   it('has no share without entries', () => {
     expect(onTimeLogging([], 'America/Chicago').share).toBeNull()
+  })
+})
+
+describe('trackedFrom', () => {
+  // June 9, 11 PM in Chicago
+  const setUpAt = new Date('2027-06-10T04:00:00Z')
+  const from = (firstEntry: string | null) =>
+    trackedFrom(setUpAt, firstEntry ? workDateToDb(firstEntry) : null, 'America/Chicago')
+
+  it('starts on the day the log was set up, in the timezone of the tech', () => {
+    expect(from(null)).toBe('2027-06-09')
+    expect(from('2027-06-20')).toBe('2027-06-09')
+  })
+
+  it('starts earlier when earlier days were filled in', () => {
+    expect(from('2027-01-02')).toBe('2027-01-02')
   })
 })

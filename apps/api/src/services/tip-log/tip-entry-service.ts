@@ -124,6 +124,9 @@ function normalizeNote(note: string | null | undefined): string | null | undefin
   return note === null ? null : cleanText(note) || null
 }
 
+const isNoteTooLong = (note: string | null | undefined) =>
+  Boolean(note && textLength(note) > MAX_TIP_NOTE_LENGTH)
+
 export async function saveEntry(
   input: TipDayTarget & {
     mode: TipSaveMode
@@ -138,18 +141,20 @@ export async function saveEntry(
   if (!cashAmount || !cardAmount) return rejected('INVALID_AMOUNT')
 
   const note = normalizeNote(rawNote)
-  if (note && textLength(note) > MAX_TIP_NOTE_LENGTH) return rejected('NOTE_TOO_LONG')
+  if (isNoteTooLong(note)) return rejected('NOTE_TOO_LONG')
 
   return writeEntry(target, mode, { cashAmount, cardAmount, isDayOff: false, note })
 }
 
 /** A day off always has zero amounts; it counts as logged, unlike a missing day */
 export async function markDayOff(
-  input: TipDayTarget & { mode: Exclude<TipSaveMode, 'add'> }
+  input: TipDayTarget & { mode: Exclude<TipSaveMode, 'add'>; note?: string | null }
 ): Promise<SaveTipEntryResult> {
-  const { mode, ...target } = input
+  const { mode, note: rawNote, ...target } = input
+  const note = normalizeNote(rawNote)
+  if (isNoteTooLong(note)) return rejected('NOTE_TOO_LONG')
   const zero = new Prisma.Decimal(0)
-  return writeEntry(target, mode, { cashAmount: zero, cardAmount: zero, isDayOff: true })
+  return writeEntry(target, mode, { cashAmount: zero, cardAmount: zero, isDayOff: true, note })
 }
 
 /** Removes the day, so it shows as missing again. Its history is kept. */

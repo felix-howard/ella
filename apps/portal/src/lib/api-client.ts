@@ -93,6 +93,10 @@ function getErrorDocumentLabel(data: unknown): string | undefined {
   return undefined
 }
 
+function getErrorDetails(data: unknown): unknown {
+  return data && typeof data === 'object' && 'details' in data ? data.details : undefined
+}
+
 // Exported for sibling API modules (e.g. payment-api.ts) so they share the
 // same error mapping without growing this file further.
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -130,7 +134,8 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
         response.status,
         code,
         getApiErrorMessage(code, response.status),
-        getErrorDocumentLabel(data)
+        getErrorDocumentLabel(data),
+        getErrorDetails(data)
       )
     }
 

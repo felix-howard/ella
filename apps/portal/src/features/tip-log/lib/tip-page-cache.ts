@@ -8,14 +8,14 @@ import { tipApi, type TipEntry, type TipPageData } from './tip-api'
 
 const FRESH_FOR_MS = 10_000
 
-/** The day to log now and the reports are the same on the page of every month */
+/** The day to log now, the reports and signatures are the same on the page of every month */
 function withSharedPartOf(page: TipPageData, other: TipPageData): TipPageData {
   const isLogDay = ({ date }: TipEntry) => date === page.logDate
   const entries = [
     ...other.entries.filter((entry) => !isLogDay(entry)),
     ...page.entries.filter(isLogDay),
   ]
-  return { ...other, entries, reports: page.reports }
+  return { ...other, entries, reports: page.reports, signatures: page.signatures }
 }
 
 export function tipPageCache(queryClient: QueryClient, token: string) {

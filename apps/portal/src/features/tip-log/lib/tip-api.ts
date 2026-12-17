@@ -54,6 +54,42 @@ export interface TipReport extends TipTotals {
   fileName: string
 }
 
+export type TipYearTotals = TipTotals & {
+  year: number
+  months: (TipTotals & { month: number })[]
+}
+
+/** A year the tech can sign, or has signed */
+export interface TipYearSignature {
+  year: number
+  /** From December 31 on; before that only for who no longer works */
+  isYearOver: boolean
+  signedName: string | null
+  /** YYYY-MM-DD */
+  signedOn: string | null
+  /** Was signed, and changed afterwards */
+  isOutdated: boolean
+}
+
+/** Everything to look at before signing */
+export interface TipYearReview extends TipYearTotals {
+  /** When the log starts later than January 1; YYYY-MM-DD */
+  startsOn: string | null
+  missingDays: string[]
+  loggedDays: number
+  /** Names exactly these days */
+  version: string
+}
+
+export interface TipYearSigning {
+  version: string
+  signedName: string
+  signaturePngDataUrl: string
+  hasStoppedWorking: boolean
+}
+
+export type TipYearFileFormat = 'xlsx' | 'pdf'
+
 /** One report in the version that is on screen */
 export type TipReportTarget = Pick<TipReport, 'workplaceId' | 'period' | 'version'>
 
@@ -74,9 +110,11 @@ export interface TipPageData {
   /** Entries of the shown month and of `logDate` */
   entries: TipEntry[]
   month: TipTotals & { month: string; missingDays: string[] }
-  year: TipTotals & { year: number; months: (TipTotals & { month: number })[] }
+  year: TipYearTotals
   /** Of this year and last year, latest first */
   reports: TipReport[]
+  /** Of this year and last year, latest first */
+  signatures: TipYearSignature[]
 }
 
 /** The day to change, with what the page showed (null: an empty day) */
@@ -183,6 +221,21 @@ export const tipApi = {
       // Arrives also when the phone has switched to the app that was chosen
       { keepalive: true }
     ),
+
+  async getYear(token: string, year: number): Promise<TipYearReview> {
+    const { data } = await withTimeout((options) =>
+      request<{ data: TipYearReview }>(pathOf(token, `/years/${year}`), options)
+    )
+    return data
+  },
+
+  /** Signs exactly the version that was on screen */
+  signYear: (token: string, month: string | null, year: number, signing: TipYearSigning) =>
+    call(token, `/years/${year}/signature`, month, 'POST', { ...signing, isConfirmed: true }),
+
+  /** For the browser itself to download, with the numbers of now */
+  yearDownloadUrl: (token: string, year: number, format: TipYearFileFormat): string =>
+    `${API_BASE_URL}${pathOf(token, `/years/${year}/${format}`)}`,
 
   /** Only for a salon without a name */
   nameWorkplace: (token: string, month: string | null, workplaceId: string, name: string) =>

@@ -72,14 +72,19 @@ describe('months of the tip page', () => {
     expect(shown('2027-02')).toBe('February, new')
   })
 
-  it('keeps the reports for the salon the same on every month', async () => {
+  it('keeps the reports for the salon and the signatures the same on every month', async () => {
     const withReport = (name: string, status: string) =>
-      ({ ...pageOf(name), reports: [{ status }] }) as TipPageData
+      ({
+        ...pageOf(name),
+        reports: [{ status }],
+        signatures: [{ signedName: status }],
+      }) as TipPageData
     getPage.mockResolvedValueOnce(withReport('February', 'NOT_SHARED'))
     await cache.load('2027-02')
     await cache.change(null, async () => withReport('March', 'SHARED'))
     const february = queryClient.getQueryData<TipPageData>(cache.query('2027-02').queryKey)
     expect(february?.reports).toEqual([{ status: 'SHARED' }])
+    expect(february?.signatures).toEqual([{ signedName: 'SHARED' }])
   })
 
   it('reads a new month again when a change stopped the first read', async () => {

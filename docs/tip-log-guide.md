@@ -63,6 +63,18 @@ The box **Last 14 days** above the list adds up everybody who has started: the s
 - **Close a year** when its tax return is done. Nobody can change it after that. Only administrators and managers can reopen it.
 - Days of this year and last year can be changed; older years can only be read.
 
+### Year-end signature and files
+
+The tech signs the year on the personal page, so the return rests on numbers the tech has seen. This starts with 2027.
+
+- **From when:** December 31. A tech who has stopped working can sign earlier, with the button "I stopped working in {year}".
+- **What the tech does:** checks the total and missing days, ticks the box, types the full name, draws the signature and taps "Sign {year}". Missing days are listed: the tech should first log those with work, the others do not matter.
+- **Where you see it:** the year card on the Tips tab. It says "Signed by … on …", "Not signed yet" or "A day was changed after signing, so the tech has to sign again". The drawing itself is only in the PDF.
+- **After a change:** saving or deleting any day of a signed year, by the tech or by you, ends the signature. The day window warns you first. The old signature stays under "earlier signatures" with the date and who changed the day, and the tech signs again.
+- **Closed year:** it can still be signed, so sign before or after closing. Close the year when the return is done.
+- **Download:** the buttons **Excel** and **PDF** on the year card give the whole year. They also work for years the tech can no longer open.
+- **January text:** one text between January 5 and 31, in the morning, when last year has tips and is not signed ("Your 2027 tip log is not signed yet. Check and sign: link"). It replaces that day's reminder and goes only to techs who get reminders, and not to a phone that answered none of them for about a month. Call the others.
+
 ### Texts the tech gets
 
 - One reminder an evening at the chosen time, only if today is not logged. Times after 8:45 PM are sent at 8:45 PM; nothing goes out from 9 PM on.
@@ -124,5 +136,16 @@ The salon needs the tips to put them on the 1099. The tech opens the report on t
 4. Nếu sau đó bạn sửa số của tháng đó, hãy gửi lại báo cáo mới.
 
 **Bạn nhận bao nhiêu tin nhắn?** Nhiều nhất 1 tin nhắc mỗi ngày, chỉ khi hôm đó chưa ghi, và 1 tin tổng kết mỗi tháng. Nhà mạng có thể tính phí tin nhắn.
+
+**Cuối năm: ký sổ tip.** Văn phòng cần chữ ký của bạn để khai thuế. Ký được từ ngày 31 tháng 12. Nếu năm nay bạn đã nghỉ làm hẳn thì ký sớm được, bấm **Năm 2027 tôi đã nghỉ làm**.
+
+1. Mở link trang riêng, bấm **Xem lại và ký năm 2027**.
+2. Xem số tip cả năm. Còn ngày chưa ghi mà có đi làm thì ghi bù trước.
+3. Đánh dấu ô xác nhận, nhập họ và tên, rồi ký bằng ngón tay (sai thì bấm **Xóa ký lại**).
+4. Bấm **Ký năm 2027**.
+
+- Nếu sau khi ký bạn sửa một ngày thì chữ ký cũ mất, phải ký lại.
+- Đầu tháng 1 bạn sẽ nhận 1 tin nhắn nhắc ký nếu chưa ký.
+- Muốn giữ sổ của mình: bấm **Excel** hoặc **PDF** ở mục **Tải cả năm 2027**.
 
 **Cần giúp?** Gọi văn phòng thuế: [số văn phòng].

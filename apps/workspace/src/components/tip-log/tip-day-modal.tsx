@@ -10,6 +10,7 @@ import {
   MAX_NOTE_LENGTH,
   readDraft,
   toDayValues,
+  yearOfDate,
   type TipDayValues,
 } from '@ella/shared/tip-log'
 import {
@@ -66,6 +67,8 @@ export function TipDayModal({ tipLog, day, changes, onClose }: TipDayModalProps)
   const current = found !== undefined ? found : day?.entry ? opened : toDayValues(listed)
   const isReplacingOther = current !== null && current !== opened
   const total = isDayOff ? null : draftTotal(draft)
+  const year = yearOfDate(date)
+  const isYearSigned = tipLog.signatures.some((item) => item.year === year && item.signedName)
   const isPending = changes.pendingKey === 'day' || changes.pendingKey === 'delete-day'
 
   const chooseDay = (choice: { date?: string; workplaceId?: string }) => {
@@ -168,6 +171,12 @@ export function TipDayModal({ tipLog, day, changes, onClose }: TipDayModalProps)
           {isReplacingOther && (
             <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-foreground">
               {t('tipLog.day.alreadyLogged')} <TipDayValuesText values={current} />
+            </p>
+          )}
+
+          {isYearSigned && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-foreground">
+              {t('tipLog.day.signedYear', { year })}
             </p>
           )}
 

@@ -154,6 +154,7 @@ export const ACTIVITY_ACTIONS = {
     WORKPLACE_UPDATED: 'tip_log.workplace_updated',
     YEAR_LOCKED: 'tip_log.year_locked',
     YEAR_UNLOCKED: 'tip_log.year_unlocked',
+    YEAR_SIGNED: 'tip_log.year_signed',
   },
   AUTH: {
     LOGIN_ACCEPTED: 'auth.login_accepted',

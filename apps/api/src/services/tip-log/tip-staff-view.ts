@@ -22,6 +22,8 @@ import { summarizeTipReports, type TipReportSummary } from './tip-report-periods
 import { tipLogUrl } from './tip-sms-recording'
 import { tipStaffStatus, type TipStaffStatus } from './tip-staff-status'
 import { isLoggedOnTime } from './tip-totals'
+import { tipYearFileName } from './tip-year-export'
+import { loadTipYearSignatures, type TipYearSignatures } from './tip-year-service'
 
 const MAX_HISTORY_ITEMS = 200
 
@@ -54,6 +56,8 @@ export interface TipStaffView extends Omit<TipPageView, 'entries'> {
   entries: TipStaffEntry[]
   /** What the salons were given so far */
   salonReports: TipReportSummary
+  /** Of the shown year; its files can be made once it has a day */
+  yearRecord: TipYearSignatures & { hasDays: boolean; fileName: string }
 }
 
 export type TipStaffViewResult =
@@ -88,6 +92,8 @@ export async function loadTipStaffView(
   const page = await loadTipPage(log, month, now, firstEntry ? firstEntry.slice(0, 7) : undefined)
   if (page.status !== 'OK') return page
 
+  const { year } = page.view.year
+  const signatures = await loadTipYearSignatures(log, year)
   const lastEntryDate = range._max.workDate && workDateFromDb(range._max.workDate)
   return {
     status: 'OK',
@@ -107,6 +113,11 @@ export async function loadTipStaffView(
       editableFrom: `${yearOf(localToday(now, timezone)) - 1}-01-01`,
       lastEntryDate,
       salonReports: summarizeTipReports(page.reports),
+      yearRecord: {
+        ...signatures,
+        hasDays: page.hasDaysInYear,
+        fileName: tipYearFileName(log.displayName, year),
+      },
       entries: page.view.entries.map((entry, index) => {
         const row = page.shownRows[index]
         return {

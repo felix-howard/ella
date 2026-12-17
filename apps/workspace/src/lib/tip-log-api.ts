@@ -88,6 +88,30 @@ export interface TipSalonReport extends TipTotals {
   fileName: string
 }
 
+/** A year the tech can sign, or has signed */
+export interface TipYearSignature {
+  year: number
+  /** From December 31 on; before that only for who no longer works */
+  isYearOver: boolean
+  signedName: string | null
+  /** YYYY-MM-DD */
+  signedOn: string | null
+  /** Was signed, and changed afterwards */
+  isOutdated: boolean
+}
+
+/** A signature that stopped counting, because somebody changed a day */
+export interface TipFormerSignature {
+  signedName: string
+  signedOn: string
+  clearedOn: string
+  clearedSource: TipSource
+  /** Only when staff changed the day */
+  clearedByName: string | null
+}
+
+export type TipYearFileFormat = 'xlsx' | 'pdf'
+
 export interface TipStaffLog {
   id: string
   clientId: string
@@ -129,6 +153,18 @@ export interface TipStaffLog {
   reports: TipSalonReport[]
   /** Open: finished months some salon was not given, or only with old numbers */
   salonReports: { lastSharedMonth: string | null; openMonths: string[] }
+  /** Of this year and last year, latest first */
+  signatures: TipYearSignature[]
+  /** Of the shown year */
+  yearRecord: {
+    current: { signedName: string; signedOn: string } | null
+    /** Latest first */
+    former: TipFormerSignature[]
+    /** Files can be made once the year has a day */
+    hasDays: boolean
+    /** Without extension */
+    fileName: string
+  }
 }
 
 /** What to start with for a client without a tip log */
@@ -236,6 +272,10 @@ export const tipLogApi = {
       params: { workplaceId },
       responseType: 'blob',
     }),
+
+  /** The whole year with the numbers of now */
+  yearFile: (logId: string, year: number, format: TipYearFileFormat) =>
+    request<Blob>(`/tip-logs/${id(logId)}/years/${year}/${format}`, { responseType: 'blob' }),
 
   enroll: (input: EnrollTipLogInput) => change<EnrollTipLogResult>('POST', '', undefined, input),
 

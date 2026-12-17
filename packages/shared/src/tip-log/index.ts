@@ -2,3 +2,4 @@
 export * from './tip-calendar'
 export * from './tip-day-draft'
 export * from './tip-money'
+export * from './tip-statement'

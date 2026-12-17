@@ -1,7 +1,8 @@
 /**
  * Tip Reminder Job
  * Every 15 minutes: hands over texts to the tip number that nobody handled yet,
- * then sends the evening reminders and the texts about last month that are due.
+ * then sends the evening reminders, the texts about last month, and in January the
+ * texts about signing last year that are due.
  *
  * Reminders go to real people, so they stay off until TIP_LOG_REMINDERS_ENABLED
  * is "true". Texts that came in are answered either way.
@@ -16,6 +17,10 @@ import {
   REMINDER_RUN_EVERY_MINUTES,
 } from '../services/tip-log/tip-reminder-selection'
 import { findDueSummaries, sendSummaries } from '../services/tip-log/tip-monthly-summary'
+import {
+  findDueSignatureReminders,
+  sendSignatureReminders,
+} from '../services/tip-log/tip-signature-reminder'
 import { sendReminders, type TipReminderRun } from '../services/tip-log/tip-reminder-sending'
 import { requestWaitingTipTexts } from '../services/tip-log/tip-sms-inbox'
 
@@ -47,6 +52,11 @@ export const sendTipRemindersJob = inngest.createFunction(
         total.failed += run.failed
       }
     }
+    // First, because it takes the place of the reminder of the day
+    const toSign = await step.run('find-due-signatures', () =>
+      findDueSignatureReminders(new Date())
+    )
+    await sendAll('signatures', toSign, (ids) => sendSignatureReminders(ids))
     const reminders = await step.run('find-due-reminders', () => findDueReminders(new Date()))
     await sendAll('reminders', reminders, (ids) => sendReminders(ids))
     const summaries = await step.run('find-due-summaries', () => findDueSummaries(new Date()))

@@ -38,8 +38,9 @@ import { loadTipHistory, loadTipStaffView } from '../../services/tip-log/tip-sta
 import { timezoneForState } from '../../services/tip-log/tip-us-timezones'
 import { addTipWorkplace, updateTipWorkplace } from '../../services/tip-log/tip-workplace-service'
 import { setTipYearLock } from '../../services/tip-log/tip-year-lock'
-import { tipPageQuerySchema, tipReportFileQuerySchema } from './schemas'
+import { tipPageQuerySchema, tipReportFileQuerySchema, tipYearSchema } from './schemas'
 import { sendTipReportFile } from './send-tip-report'
+import { sendTipYearFile } from './send-tip-year-file'
 import {
   addWorkplaceSchema,
   enrollTipLogSchema,
@@ -48,7 +49,6 @@ import {
   tipListQuerySchema,
   updateTipLogSchema,
   updateWorkplaceSchema,
-  yearParamSchema,
 } from './staff-schemas'
 
 type StaffTipEnv = { Variables: AuthVariables & { tipLog: TipLog } }
@@ -431,7 +431,7 @@ tipLogStaffRoute.patch(
 async function changeYearLock(c: Context<StaffTipEnv>, isLocked: boolean) {
   const { organizationId, staffId } = viewer(c)
   const tipLogId = c.get('tipLog').id
-  const year = yearParamSchema.safeParse(c.req.param('year'))
+  const year = tipYearSchema.safeParse(c.req.param('year'))
   const month = tipPageQuerySchema.safeParse(c.req.query())
   if (!year.success || !month.success) return invalidRequest(c)
   const result = await setTipYearLock({
@@ -451,5 +451,14 @@ tipLogStaffRoute.put('/:tipLogId/years/:year/lock', requireTipLog, (c) => change
 tipLogStaffRoute.delete('/:tipLogId/years/:year/lock', requireAdminOrManager, requireTipLog, (c) =>
   changeYearLock(c, false)
 )
+
+/** The whole year for the tax return; also years that can no longer be changed */
+for (const format of ['xlsx', 'pdf'] as const) {
+  tipLogStaffRoute.get(`/:tipLogId/years/:year/${format}`, requireTipLog, async (c) => {
+    const year = tipYearSchema.safeParse(c.req.param('year'))
+    if (!year.success) return invalidRequest(c, 'INVALID_YEAR')
+    return sendTipYearFile(c, c.get('tipLog'), { year: year.data, format })
+  })
+}
 
 export { tipLogStaffRoute }

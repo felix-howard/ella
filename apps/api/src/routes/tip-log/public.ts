@@ -28,6 +28,9 @@ import {
 import { toSnapshot } from '../../services/tip-log/tip-entry-values'
 import { acceptTipLog, updateTipLogSettings } from '../../services/tip-log/tip-log-service'
 import { findTipLogByToken, loadTipPage } from '../../services/tip-log/tip-page-view'
+import { localToday, yearOf } from '../../services/tip-log/tip-dates'
+import { loadTipYearReview } from '../../services/tip-log/tip-year-service'
+import { signTipYear, type SignTipYearResult } from '../../services/tip-log/tip-year-signing'
 import {
   makeTipReportFile,
   recordTipReportShare,
@@ -38,11 +41,14 @@ import {
   nameWorkplaceSchema,
   saveTipDaySchema,
   shareTipReportSchema,
+  signTipYearSchema,
   tipPageQuerySchema,
   tipReportFileQuerySchema,
   tipSettingsSchema,
+  tipYearSchema,
 } from './schemas'
 import { sendTipReportFile, sendTipReportProblem } from './send-tip-report'
+import { sendTipYearFile, sendYearFileProblem } from './send-tip-year-file'
 
 type TipPageEnv = { Variables: { tipLog: TipLog } }
 
@@ -51,6 +57,10 @@ const MAX_REQUESTS_PER_LINK = 60
 /** A whole salon can share one Wi-Fi address */
 const MAX_REQUESTS_PER_IP = 300
 const MAX_BODY_BYTES = 16 * 1024
+/** Only for signing: the drawing comes with the request */
+const MAX_SIGNATURE_BODY_BYTES = 768 * 1024
+/** A PDF of a whole year keeps the server busy for a second or more */
+const MAX_YEAR_FILES_PER_LINK = { xlsx: 10, pdf: 3 }
 
 /** Form of a link made by `generateTipAccessToken` */
 const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
@@ -88,13 +98,15 @@ function findExceededLimit(ip: string, token: string): string | null {
   return checkRateLimit(linkKey, RATE_LIMIT_WINDOW_MS, MAX_REQUESTS_PER_LINK) ? null : linkKey
 }
 
+const tooManyRequests = (c: Context, exceeded: string) => {
+  c.header('Retry-After', String(getRateLimitRetryAfterSeconds(exceeded) ?? 60))
+  return c.json({ error: 'RATE_LIMITED', message: 'Too many requests' }, 429)
+}
+
 const requireTipLink = createMiddleware<TipPageEnv>(async (c, next) => {
   const token = c.req.param('token') ?? ''
   const exceeded = findExceededLimit(getClientIp(c), token)
-  if (exceeded) {
-    c.header('Retry-After', String(getRateLimitRetryAfterSeconds(exceeded) ?? 60))
-    return c.json({ error: 'RATE_LIMITED', message: 'Too many requests' }, 429)
-  }
+  if (exceeded) return tooManyRequests(c, exceeded)
 
   const tipLog = ACCESS_TOKEN_PATTERN.test(token) ? await findTipLogByToken(token) : null
   if (!tipLog) return linkNotFound(c)
@@ -146,16 +158,19 @@ function sendDayProblem(c: Context, result: SaveTipEntryResult | DeleteTipEntryR
   return null
 }
 
-const tipLogPublicRoute = new Hono<TipPageEnv>()
-
-tipLogPublicRoute.use(
-  '/:token/*',
-  privateResponse,
-  requireTipLink,
+const limitBody = (maxSize: number) =>
   bodyLimit({
-    maxSize: MAX_BODY_BYTES,
+    maxSize,
     onError: (c) => c.json({ error: 'TOO_LARGE', message: 'Request is too large' }, 413),
   })
+const limitPageBody = limitBody(MAX_BODY_BYTES)
+const limitSignatureBody = limitBody(MAX_SIGNATURE_BODY_BYTES)
+const isSigning = (path: string) => /\/years\/\d+\/signature$/.test(path)
+
+const tipLogPublicRoute = new Hono<TipPageEnv>()
+
+tipLogPublicRoute.use('/:token/*', privateResponse, requireTipLink, (c, next) =>
+  isSigning(c.req.path) ? limitSignatureBody(c, next) : limitPageBody(c, next)
 )
 
 tipLogPublicRoute.get('/:token', validate('query', tipPageQuerySchema), async (c) =>
@@ -291,5 +306,67 @@ tipLogPublicRoute.put(
     return sendChangedPage(c, tipLog, c.req.valid('query').month)
   }
 )
+
+/** The whole year, to look at before signing */
+tipLogPublicRoute.get('/:token/years/:year', async (c) => {
+  const year = tipYearSchema.safeParse(c.req.param('year'))
+  if (!year.success) return invalidRequest(c, 'INVALID_YEAR')
+  const result = await loadTipYearReview(c.get('tipLog'), year.data)
+  if (result.status !== 'OK') return invalidRequest(c, result.status)
+  return c.json({ success: true, data: result.review })
+})
+
+function sendSigningProblem(c: Context, status: Exclude<SignTipYearResult['status'], 'SIGNED'>) {
+  if (status === 'CHANGED') {
+    return c.json({ error: 'TIP_YEAR_CHANGED', message: 'The days changed meanwhile' }, 409)
+  }
+  if (status === 'SIGNATURE_NOT_STORED') {
+    return c.json({ error: status, message: 'The signature could not be stored' }, 503)
+  }
+  return invalidRequest(c, status)
+}
+
+tipLogPublicRoute.post(
+  '/:token/years/:year/signature',
+  validate('query', tipPageQuerySchema),
+  validate('json', signTipYearSchema),
+  async (c) => {
+    const year = tipYearSchema.safeParse(c.req.param('year'))
+    if (!year.success) return invalidRequest(c, 'INVALID_YEAR')
+    const tipLog = c.get('tipLog')
+    const { version, signedName, signaturePngDataUrl, hasStoppedWorking } = c.req.valid('json')
+    const ip = getClientIp(c)
+    const { status } = await signTipYear(tipLog, {
+      year: year.data,
+      version,
+      signedName,
+      signaturePngDataUrl,
+      hasStoppedWorking,
+      ipAddress: ip === 'unknown' ? null : ip,
+      userAgent: c.req.header('user-agent') ?? null,
+    })
+    if (status !== 'SIGNED') return sendSigningProblem(c, status)
+    return sendChangedPage(c, tipLog, c.req.valid('query').month)
+  }
+)
+
+/** For the tech's own records. Only the years this page opens. */
+for (const format of ['xlsx', 'pdf'] as const) {
+  tipLogPublicRoute.get(`/:token/years/:year/${format}`, async (c) => {
+    const tipLog = c.get('tipLog')
+    const thisYear = yearOf(localToday(new Date(), tipLog.timezone))
+    const year = tipYearSchema
+      .min(thisYear - 1)
+      .max(thisYear)
+      .safeParse(c.req.param('year'))
+    if (!year.success) return sendYearFileProblem(c, 'INVALID_YEAR', { backTo: tipLog })
+    const limitKey = `tip-year-file:${format}:${tipLog.id}`
+    if (!checkRateLimit(limitKey, RATE_LIMIT_WINDOW_MS, MAX_YEAR_FILES_PER_LINK[format])) {
+      const retryAfter = getRateLimitRetryAfterSeconds(limitKey) ?? undefined
+      return sendYearFileProblem(c, 'RATE_LIMITED', { backTo: tipLog, retryAfter })
+    }
+    return sendTipYearFile(c, tipLog, { year: year.data, format, backTo: tipLog })
+  })
+}
 
 export { tipLogPublicRoute }

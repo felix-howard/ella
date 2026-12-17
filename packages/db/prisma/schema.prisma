@@ -549,6 +549,7 @@ model Staff {
   createdClientDriveFolders            ClientDriveFolder[]                   @relation("ClientDriveFolderCreatedBy")
   tipEntryRevisions                    TipEntryRevision[]
   lockedTipYears                       TipYear[]
+  clearedTipYearSignatures             TipYearFormerSignature[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2543,6 +2544,7 @@ enum TipReminderKind {
   DAILY
   WEEKLY
   MONTHLY
+  YEAR_SIGN // Once in January: last year is not signed yet
 }
 
 enum TipReportPeriod {
@@ -2721,6 +2723,7 @@ model TipYear {
   tipLog   TipLog @relation(fields: [tipLogId], references: [id], onDelete: Cascade)
   year     Int
 
+  // The signature that counts now. Changing a day of the year moves it to TipYearFormerSignature.
   signedName        String?
   signaturePngKey   String? // Private R2 key
   signedAt          DateTime?
@@ -2734,11 +2737,37 @@ model TipYear {
   lockedById String?
   lockedBy   Staff?    @relation(fields: [lockedById], references: [id], onDelete: SetNull)
 
+  formerSignatures TipYearFormerSignature[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([tipLogId, year])
   @@index([lockedById])
+}
+
+/// Append-only: signatures that no longer count, because a day was changed afterwards.
+model TipYearFormerSignature {
+  id        String  @id @default(cuid())
+  tipYearId String
+  tipYear   TipYear @relation(fields: [tipYearId], references: [id], onDelete: Cascade)
+
+  signedName        String
+  signaturePngKey   String // Private R2 key
+  signedAt          DateTime
+  signerIpAddress   String?
+  signerUserAgent   String?
+  signedCashTotal   Decimal  @db.Decimal(12, 2)
+  signedCardTotal   Decimal  @db.Decimal(12, 2)
+  signedEntriesHash String
+
+  clearedAt        DateTime  @default(now())
+  clearedSource    TipSource // Where the change came from
+  clearedByStaffId String?
+  clearedByStaff   Staff?    @relation(fields: [clearedByStaffId], references: [id], onDelete: SetNull)
+
+  @@index([tipYearId, clearedAt])
+  @@index([clearedByStaffId])
 }
 
 /// Append-only: a report the tech opened to share with a salon, with the numbers it

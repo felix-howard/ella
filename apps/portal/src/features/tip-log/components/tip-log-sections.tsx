@@ -9,6 +9,7 @@ import { useDayEditors } from '../hooks/use-day-editors'
 import { useSettingsChange } from '../hooks/use-settings-change'
 import type { PageLanguage } from '../hooks/use-tip-language'
 import type { TipPageState } from '../hooks/use-tip-page'
+import { useYearToSign } from '../hooks/use-year-to-sign'
 import { goToDayRow, goToSection } from '../lib/go-to-section'
 import type { TipPageData } from '../lib/tip-api'
 import { dismissWelcome, isWelcomeDismissed } from '../lib/welcome-dismissed'
@@ -21,6 +22,7 @@ import { TODAY_CARD_ID, TodayCard } from './today-card'
 import { UnsavedDaysNotice } from './unsaved-days-notice'
 import { WelcomeCard } from './welcome-card'
 import { YearSection } from './year-section'
+import { YearSignatureSection, YearToSignNotice } from './year-signature-section'
 
 interface TipLogSectionsProps {
   token: string
@@ -34,6 +36,7 @@ export function TipLogSections({ token, data, page }: TipLogSectionsProps) {
   const [openDates, setOpenDates] = useState<string[]>([])
   const requestedDate = useRef<string | null>(null)
   const languageChange = useSettingsChange()
+  const signing = useYearToSign(data)
   const [usedSwitch, setUsedSwitch] = useState<'top' | 'settings'>('top')
 
   const [isWelcomeHidden, setIsWelcomeHidden] = useState(() => isWelcomeDismissed(token))
@@ -105,6 +108,8 @@ export function TipLogSections({ token, data, page }: TipLogSectionsProps) {
         onOpen={(date) => void openDay(date)}
       />
 
+      <YearToSignNotice data={data} onOpen={signing.open} />
+
       {isWelcomeFirst && welcome}
       <TodayCard data={data} editors={editors} />
       {!isWelcomeFirst && welcome}
@@ -120,7 +125,14 @@ export function TipLogSections({ token, data, page }: TipLogSectionsProps) {
         }
       />
       <SalonReportSection token={token} data={data} page={page} />
-      <YearSection data={data} page={page} />
+      <YearSection token={token} data={data} page={page} />
+      <YearSignatureSection
+        token={token}
+        data={data}
+        page={page}
+        openYear={signing.openYear}
+        onOpenYear={signing.setOpenYear}
+      />
       <HelpSection />
       <SettingsSection
         data={data}

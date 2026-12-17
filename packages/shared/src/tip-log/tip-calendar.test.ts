@@ -6,6 +6,7 @@ import {
   formatShortDay,
   formatShortMonth,
   formatTime,
+  groupDays,
   reminderTimes,
   shiftMonth,
 } from './tip-calendar'
@@ -21,6 +22,24 @@ describe('tip calendar', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  })
+
+  it('joins days in a row, also across months, years and the change of the clocks', () => {
+    expect(groupDays([])).toEqual([])
+    expect(
+      groupDays([
+        '2026-12-31',
+        '2027-01-01',
+        '2027-03-13',
+        '2027-03-14',
+        '2027-03-15',
+        '2027-05-02',
+      ])
+    ).toEqual([
+      { from: '2026-12-31', to: '2027-01-01' },
+      { from: '2027-03-13', to: '2027-03-15' },
+      { from: '2027-05-02', to: '2027-05-02' },
+    ])
   })
 
   it('writes short days, with the year only when it is another one', () => {

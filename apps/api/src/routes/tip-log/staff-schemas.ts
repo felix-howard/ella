@@ -63,5 +63,3 @@ export const addWorkplaceSchema = z.object({ name: z.string().max(500) }).strict
 export const updateWorkplaceSchema = z
   .object({ name: z.string().max(500).optional(), isActive: z.boolean().optional() })
   .strict()
-
-export const yearParamSchema = z.coerce.number().int().min(2000).max(2100)

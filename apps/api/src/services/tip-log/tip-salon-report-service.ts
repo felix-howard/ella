@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { Prisma, type TipLog } from '@ella/db'
 import { prisma } from '../../lib/db'
 import { localToday, yearOf } from './tip-dates'
+import { tipFileName } from './tip-file-name'
 import { renderTipReportPdf } from './tip-report-pdf'
 import {
   buildTipReports,
@@ -17,9 +18,6 @@ import {
   type TipReportPeriodKey,
   type TipReportShare,
 } from './tip-report-periods'
-import { toPlainName } from './tip-sms-format'
-
-const MAX_FILE_NAME_LENGTH = 40
 
 type OfLog<T> = T & { tipLogId: string }
 
@@ -132,14 +130,9 @@ export async function findTipReport(
   return { status: 'OK', report, workplaceName: name, version: tipReportVersion(report, log, name) }
 }
 
-/** "tip-report-2027-01-lan-nguyen.pdf", in letters that every phone and header can carry */
-export function tipReportFileName(displayName: string, period: TipReportPeriodKey): string {
-  const name = toPlainName(displayName, MAX_FILE_NAME_LENGTH)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-  return `tip-report-${period}${name ? `-${name}` : ''}.pdf`
-}
+/** "tip-report-2027-01-lan-nguyen.pdf" */
+export const tipReportFileName = (displayName: string, period: TipReportPeriodKey): string =>
+  `${tipFileName(`tip-report-${period}`, displayName)}.pdf`
 
 export type TipReportFile =
   | { status: 'OK'; pdf: Buffer; fileName: string }

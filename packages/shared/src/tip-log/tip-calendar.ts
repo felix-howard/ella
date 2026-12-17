@@ -82,3 +82,21 @@ export function reminderTimes(current: string): string[] {
   })
   return times.includes(current) ? times : [...times, current].sort()
 }
+
+/** Days in a row, first and last included */
+export interface DayRange {
+  from: string
+  to: string
+}
+
+/** Joins days in a row; `dates` are in order */
+export function groupDays(dates: readonly string[]): DayRange[] {
+  const ranges: DayRange[] = []
+  for (const date of dates) {
+    const last = ranges[ranges.length - 1]
+    const dayBefore = new Date(Date.parse(`${date}T00:00:00Z`) - 24 * 60 * 60 * 1000)
+    if (last && last.to === dayBefore.toISOString().slice(0, 10)) last.to = date
+    else ranges.push({ from: date, to: date })
+  }
+  return ranges
+}

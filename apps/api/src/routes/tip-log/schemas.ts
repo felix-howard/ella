@@ -5,6 +5,9 @@
  */
 import { z } from 'zod'
 
+/** Base64 of a drawing of 500 KB */
+const MAX_DRAWING_LENGTH = 700_000
+
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 
 /** The month the page shows, to send it back up to date after every change */
@@ -43,16 +46,29 @@ export const saveTipDaySchema = z.union([
 
 export const deleteTipDaySchema = z.object(dayTarget).strict()
 
-const reportVersionSchema = z.string().regex(/^[0-9a-f]{64}$/)
+const versionSchema = z.string().regex(/^[0-9a-f]{64}$/)
 
 export const tipReportFileQuerySchema = z.object({
   workplaceId: workplaceIdSchema,
   /** Left out: the report with the numbers of now */
-  version: reportVersionSchema.optional(),
+  version: versionSchema.optional(),
 })
 
 export const shareTipReportSchema = z
-  .object({ workplaceId: workplaceIdSchema, version: reportVersionSchema })
+  .object({ workplaceId: workplaceIdSchema, version: versionSchema })
+  .strict()
+
+export const tipYearSchema = z.coerce.number().int().min(2000).max(2100)
+
+export const signTipYearSchema = z
+  .object({
+    version: versionSchema,
+    signedName: z.string().max(500),
+    signaturePngDataUrl: z.string().startsWith('data:image/png;base64,').max(MAX_DRAWING_LENGTH),
+    /** The statement was confirmed */
+    isConfirmed: z.literal(true),
+    hasStoppedWorking: z.boolean(),
+  })
   .strict()
 
 export const nameWorkplaceSchema = z.object({ name: z.string().max(500) }).strict()

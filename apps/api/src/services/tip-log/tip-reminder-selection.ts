@@ -30,7 +30,7 @@ export const FACTS_PER_QUERY = 1000
 export interface TipReminderFacts {
   /** Latest day with tips or a day off */
   lastEntryDate: WorkDate | null
-  /** Latest day with a daily or weekly reminder, also one that failed */
+  /** Latest day with a reminder to log or to sign, also one that failed */
   lastReminderDate: WorkDate | null
   /** Reminders since the last sign of life, without those that failed on our side */
   unansweredDays: number
@@ -85,6 +85,13 @@ export function secondsUntilEnd({ timezone }: Pick<TipLog, 'timezone'>, now: Dat
   return (END_MINUTE - hour * 60 - minute) * 60 - now.getUTCSeconds()
 }
 
+/** No answer to any of the texts: the phone may belong to somebody else by now */
+export const hasGoneQuiet = ({
+  unansweredDays,
+  unansweredWeeks,
+}: Pick<TipReminderFacts, 'unansweredDays' | 'unansweredWeeks'>): boolean =>
+  unansweredDays >= MAX_UNANSWERED_DAYS && unansweredWeeks >= MAX_UNANSWERED_WEEKS
+
 export function decideReminder(
   log: ReminderLog,
   facts: TipReminderFacts,
@@ -99,9 +106,10 @@ export function decideReminder(
   // One reminder a day, whatever its kind
   if (facts.lastReminderDate && facts.lastReminderDate >= date) return null
 
+  if (hasGoneQuiet(facts)) return null
   if (facts.unansweredDays < MAX_UNANSWERED_DAYS) return { kind: 'DAILY', date }
   const isSunday = new Date(date).getUTCDay() === SUNDAY
-  return isSunday && facts.unansweredWeeks < MAX_UNANSWERED_WEEKS ? { kind: 'WEEKLY', date } : null
+  return isSunday ? { kind: 'WEEKLY', date } : null
 }
 
 /** Texts that say nothing: an automatic answer of a phone must not keep reminders going */
@@ -170,7 +178,8 @@ export async function loadReminderFacts(
         (COUNT(*) FILTER (WHERE r."kind" = 'WEEKLY' AND ${isUnanswered}))::int
           AS "unansweredWeeks"
       FROM "TipReminder" r
-      WHERE r."tipLogId" = l."id" AND r."kind" IN ('DAILY', 'WEEKLY')
+      -- The text about signing takes the place of the reminder of that day
+      WHERE r."tipLogId" = l."id" AND r."kind" IN ('DAILY', 'WEEKLY', 'YEAR_SIGN')
     ) reminders
     WHERE l."id" IN (${Prisma.join(tipLogIds)})
   `

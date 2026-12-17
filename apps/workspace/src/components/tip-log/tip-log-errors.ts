@@ -4,6 +4,7 @@ import i18n from '../../lib/i18n'
 import { ApiError } from '../../lib/api-client'
 
 const KNOWN_CODES = new Set([
+  'BUSY',
   'CLIENT_NOT_IDENTIFIED',
   'DATE_TOO_OLD',
   'DUPLICATE_NAME',
@@ -14,8 +15,10 @@ const KNOWN_CODES = new Set([
   'INVALID_REASON',
   'INVALID_REMINDER_TIME',
   'INVALID_TIMEZONE',
+  'INVALID_YEAR',
   'LAST_WORKPLACE',
   'NETWORK_ERROR',
+  'NOTHING_LOGGED',
   'NOTE_TOO_LONG',
   'NOT_FOUND',
   'NO_TIP_NUMBER',

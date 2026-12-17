@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tipLogApi, type TipStaffLog } from '../../lib/tip-log-api'
 import { TipLogOverviewCard } from './tip-log-overview-card'
@@ -36,6 +37,8 @@ const logWith = (changed: Partial<TipStaffLog>) =>
     editableFrom: '2025-01-01',
     lockedYears: [],
     month: { ...amounts, month: '2026-12', missingDays: [] },
+    signatures: [],
+    yearRecord: { current: null, former: [], hasDays: false, fileName: 'tip-log-2026-lan' },
     year: { ...amounts, year: 2026, months: [{ ...amounts, month: 12 }] },
     ...changed,
   }) as TipStaffLog
@@ -47,7 +50,9 @@ async function show(node: ReactNode) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
-  await act(async () => root.render(node))
+  await act(async () =>
+    root.render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>)
+  )
 }
 const button = (text: string) =>
   [...document.querySelectorAll('button')].filter((x) => x.textContent === text).at(-1)

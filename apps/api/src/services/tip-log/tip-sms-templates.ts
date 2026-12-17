@@ -54,6 +54,8 @@ export interface TipSmsCopy {
   remindWeek(person: string | undefined, missingDays: number, url: string): string
   /** On the first days of a month: `month` is any day of the month before */
   monthSummary(person: string | undefined, month: WorkDate, totals: TipTotals, url: string): string
+  /** Once in January, when last year is not signed yet */
+  signYear(person: string | undefined, year: number, url: string): string
   edit(url: string): string
   help(): string
   started(): string
@@ -175,6 +177,11 @@ const VI: TipSmsCopy = {
     const end = `tong ${total}. Gui bao cao cho tiem: ${url}`
     return firstThatFits(`${label} mat ${cash}, the ${card}, ${end}`, `${label} ${end}`)
   },
+  signYear: (person, year, url) =>
+    firstThatFits(
+      `${prefix(person)}So tip ${year} chua ky. Xem va ky ten: ${url}\nNgung nhan tin: STOP`,
+      `${prefix(person)}So tip ${year} chua ky. Xem va ky ten: ${url}\nNgung: STOP`
+    ),
   edit: (url) => `Muon sua: nhan ngay va 2 so dung, vi du 12/17 45 30, hoac mo ${url}`,
   help: () =>
     'Moi toi nhan 2 so: tien mat roi the, vi du 45 30. Nghi lam: NGHI. Xem tong: TONG. Sua: SUA. Trang cua ban: LINK. Ngung nhan tin: STOP',
@@ -275,6 +282,11 @@ const EN: TipSmsCopy = {
     const end = `total ${total}. For your salon: ${url}`
     return firstThatFits(`${label} cash ${cash}, card ${card}, ${end}`, `${label} ${end}`)
   },
+  signYear: (person, year, url) =>
+    firstThatFits(
+      `${prefix(person)}Your ${year} tip log is not signed yet. Check and sign: ${url}\nTo stop: STOP`,
+      `${prefix(person)}Your ${year} tip log is not signed. Sign: ${url}\nTo stop: STOP`
+    ),
   edit: (url) =>
     `To fix a day, text the date and 2 correct numbers, like 12/17 45 30, or open ${url}`,
   help: () =>

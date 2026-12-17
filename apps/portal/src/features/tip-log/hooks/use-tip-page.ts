@@ -14,6 +14,7 @@ import {
   type TipPageData,
   type TipReportTarget,
   type TipSettings,
+  type TipYearSigning,
 } from '../lib/tip-api'
 import { tipPageCache } from '../lib/tip-page-cache'
 
@@ -23,7 +24,7 @@ const MAX_READ_RETRIES = 2
 type Change = (month: string | null) => Promise<TipPageData>
 
 /** A wrong link or a refused request gives the same answer again; a lost connection may not */
-const canRetryRead = (failures: number, error: unknown) =>
+export const canRetryRead = (failures: number, error: unknown) =>
   failures < MAX_READ_RETRIES &&
   !(error instanceof ApiError && error.status >= 400 && error.status < 500)
 
@@ -79,6 +80,7 @@ export function useTipPage(token: string) {
     isLinkDead: isDeadLink(query.error),
     loadError: query.error,
     isLoading: query.isFetching,
+    updatedAt: query.dataUpdatedAt,
     reload: () => void query.refetch(),
 
     showMonth,
@@ -93,6 +95,8 @@ export function useTipPage(token: string) {
     acceptReminders: () => change((shown) => tipApi.acceptReminders(token, shown)),
     recordShare: (target: TipReportTarget) =>
       change((shown) => tipApi.recordShare(token, shown, target)),
+    signYear: (year: number, signing: TipYearSigning) =>
+      change((shown) => tipApi.signYear(token, shown, year, signing)),
     nameWorkplace: (workplaceId: string, name: string) =>
       change((shown) => tipApi.nameWorkplace(token, shown, workplaceId, name)),
   }

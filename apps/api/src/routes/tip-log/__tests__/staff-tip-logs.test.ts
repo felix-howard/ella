@@ -67,6 +67,8 @@ const ABOUT_ONE_LOG: [string, string, object?][] = [
   ['PATCH', '/log_1/workplaces/salon_1', { name: 'Queen Nails' }],
   ['PUT', '/log_1/years/2027/lock'],
   ['DELETE', '/log_1/years/2027/lock'],
+  ['GET', '/log_1/years/2027/xlsx'],
+  ['GET', '/log_1/years/2027/pdf'],
 ]
 const ABOUT_ONE_CLIENT: [string, string, object?][] = [
   ['GET', '/clients/client_1'],

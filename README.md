@@ -43,6 +43,7 @@ Ella streamlines tax preparation workflows by automating document collection, cl
 - Evening reminders and a monthly summary text, sent only to techs who agreed
 - Staff: tip log list, Tips tab on the client, QR sign-up sheet
 - PDF report the tech shares with the salon
+- Year-end signature by the tech on the personal page, and the whole year as Excel or PDF
 - Guide: [docs/tip-log-guide.md](docs/tip-log-guide.md)
 
 ### Operational Activity

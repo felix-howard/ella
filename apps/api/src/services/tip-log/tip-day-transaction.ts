@@ -2,7 +2,7 @@
  * One guarded transaction around one tip day: validates who and what is asked,
  * takes the locks, and writes the history row that goes with every change.
  */
-import { Prisma, type TipEntry } from '@ella/db'
+import { Prisma, type TipEntry, type TipYear } from '@ella/db'
 import { prisma } from '../../lib/db'
 import {
   checkWorkDate,
@@ -14,6 +14,7 @@ import {
 import type { TipEntrySnapshot } from './tip-entry-values'
 import { lockTipDay, lockTipYear } from './tip-locks'
 import { cleanText, textLength } from './tip-text-input'
+import { clearYearSignature } from './tip-year-signature'
 
 const MAX_REASON_LENGTH = 500
 
@@ -69,6 +70,8 @@ export interface LockedDay {
   workDate: Date
   now: Date
   existing: TipEntry | null
+  /** The year of the day; null as long as it was never signed or closed */
+  tipYear: TipYear | null
 }
 
 export const rejected = (code: TipEntryRejection): Rejected => ({ status: 'REJECTED', code })
@@ -164,14 +167,17 @@ export async function withLockedDay<T>(
 
     const tipYear = await tx.tipYear.findUnique({
       where: { tipLogId_year: { tipLogId: tipLog.id, year } },
-      select: { lockedAt: true },
     })
     if (tipYear?.lockedAt) return rejected('YEAR_LOCKED')
 
-    return change({ tx, tipLog, workplace, workDate, now, existing })
+    return change({ tx, tipLog, workplace, workDate, now, existing, tipYear })
   })
 }
 
+/**
+ * Writes the history of a change. The signature under that year no longer fits, so it
+ * stops counting in the same transaction, whoever made the change.
+ */
 export async function recordRevision(
   day: LockedDay,
   actor: TipEntryActor,
@@ -194,5 +200,9 @@ export async function recordRevision(
       // Real time while holding the lock, so history sorts in the order it was applied
       createdAt: new Date(),
     },
+  })
+  await clearYearSignature(day.tx, day.tipYear, {
+    source: actor.source,
+    staffId: actor.source === 'STAFF' ? actor.staffId : null,
   })
 }

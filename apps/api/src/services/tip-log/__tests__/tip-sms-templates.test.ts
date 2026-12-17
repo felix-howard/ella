@@ -56,6 +56,8 @@ const longest = (language: Language): TipReply[] => [
   renderTipReply(language, 'remindWeek', longName, 7, longUrl),
   renderTipReply(language, 'monthSummary', longName, '2027-12-01', longMonth, `${longUrl}#r`),
   renderTipReply(language, 'monthSummary', undefined, '2027-12-01', longMonth, `${longUrl}#r`),
+  renderTipReply(language, 'signYear', longName, 2027, `${longUrl}#y`),
+  renderTipReply(language, 'signYear', undefined, 2027, `${longUrl}#y`),
   renderTipReply(language, 'edit', longUrl),
   renderTipReply(language, 'help'),
   renderTipReply(language, 'started'),

@@ -6,11 +6,18 @@
  */
 import { createHmac, randomInt, randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
+import sharp from 'sharp'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as XLSX from 'xlsx'
 
 const databaseUrl = process.env.TIP_LOG_TEST_DATABASE_URL
 
-const mocks = vi.hoisted(() => ({ sendSms: vi.fn(), sendEvent: vi.fn(), askAi: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  sendSms: vi.fn(),
+  sendEvent: vi.fn(),
+  askAi: vi.fn(),
+  files: new Map<string, Buffer>(),
+}))
 
 vi.mock('../../../lib/config', async (importOriginal) => {
   const { config } = await importOriginal<typeof configModule>()
@@ -41,6 +48,17 @@ vi.mock('../../../lib/db', async () => {
 })
 vi.mock('../../../lib/inngest', () => ({ inngest: { send: mocks.sendEvent } }))
 vi.mock('../../../services/ai/gemini-client', () => ({ generateJsonContent: mocks.askAi }))
+vi.mock('../../../services/storage', () => ({
+  uploadFile: async (key: string, body: Buffer) => {
+    mocks.files.set(key, body)
+    return { key, url: `https://storage.example.test/${key}` }
+  },
+  deleteFile: async (key: string) => mocks.files.delete(key),
+  fetchImageBuffer: async (key: string) => ({
+    buffer: mocks.files.get(key),
+    mimeType: 'image/png',
+  }),
+}))
 vi.mock('../../../services/sms/twilio-client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   sendSms: mocks.sendSms,
@@ -57,6 +75,8 @@ import {
   workDateToDb,
 } from '../../../services/tip-log/tip-dates'
 import { sendReminders } from '../../../services/tip-log/tip-reminder-sending'
+import { sendSignatureReminders } from '../../../services/tip-log/tip-signature-reminder'
+import { readPdf } from '../../../services/tip-log/__tests__/pdf-text'
 import { processOldestTipSms } from '../../../services/tip-log/tip-sms-processing'
 import { twilioTipWebhookRoute } from '../../webhooks/twilio-tip'
 import { tipLogPublicRoute } from '../public'
@@ -137,6 +157,8 @@ describe.skipIf(!databaseUrl)('the way of a tech through the tip log', { timeout
     })
     expect(answer.status).toBe(200)
     const { messageId } = mocks.sendEvent.mock.lastCall![0].data as { messageId: string }
+    // The database has its own clock, which does not follow the one of a test
+    await prisma.tipSmsMessage.update({ where: { id: messageId }, data: { createdAt: new Date() } })
     while (await processOldestTipSms({ messageId, isLastAttempt: false })) {
       // Until nothing is waiting
     }
@@ -326,5 +348,70 @@ describe.skipIf(!databaseUrl)('the way of a tech through the tip log', { timeout
     expect((await call(page)).status).toBe(200)
     expect(await text('START')).toEqual([expect.stringContaining('Cam on ban')])
     expect(await remind()).toMatchObject({ sent: 1 })
+  })
+
+  it('at the end of the year: a text, a signature, files, and signing again after a change', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-12-30T18:00:00Z') })
+    try {
+      const client = await createClient('Nguyễn Thị Lan')
+      const page = linkIn((await text('TIP'))[0])
+      expect(await text('45 30')).toEqual([expect.stringContaining('tong $75.')])
+      const { tipLog } = (await call(`/tip-logs/clients/${client.id}`)).body.data
+
+      // 10:00 on January 5 for the tech
+      const fifth = new Date('2028-01-05T16:00:00Z')
+      vi.setSystemTime(fifth)
+      const remindToSign = () => sendSignatureReminders([tipLog.id], () => fifth)
+      const before = sentTexts().length
+      expect(await remindToSign()).toMatchObject({ sent: 1 })
+      expect(await remindToSign()).toMatchObject({ sent: 0 })
+      const [reminder] = sentTexts().slice(before)
+      expect(reminder).toContain('2027 chua ky')
+      // In place of the question of that evening
+      expect(
+        await sendReminders([tipLog.id], () => new Date('2028-01-06T02:30:00Z'))
+      ).toMatchObject({ sent: 0 })
+      expect(linkIn(reminder)).toBe(`${page}#y`)
+
+      const line = '<path d="M10 90 L300 20 L500 100" stroke="black" stroke-width="5"/>'
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200">${line}</svg>`
+      const png = (await sharp(Buffer.from(svg)).png().toBuffer()).toString('base64')
+      const sign = async () => {
+        const { version } = (await call(`${page}/years/2027`)).body.data
+        const answer = await call(`${page}/years/2027/signature`, 'POST', {
+          version,
+          signedName: 'Nguyễn Thị Lan',
+          signaturePngDataUrl: `data:image/png;base64,${png}`,
+          isConfirmed: true,
+          hasStoppedWorking: false,
+        })
+        return answer.status === 200 && answer.body.data.signatures[0]
+      }
+      expect(await sign()).toMatchObject({ year: 2027, signedOn: '2028-01-05' })
+
+      const ofStaff = async (format: string) => {
+        const answer = await app.request(`/tip-logs/${tipLog.id}/years/2027/${format}`)
+        return Buffer.from(await answer.arrayBuffer())
+      }
+      const summary = async () => XLSX.read(await ofStaff('xlsx')).Sheets['Tổng kết']
+      expect([(await summary()).D18.v, (await summary()).B23.v]).toEqual([75, 'Nguyễn Thị Lan'])
+      expect((await readPdf(await ofStaff('pdf'))).text).toContain('Signed on Jan 5, 2028')
+
+      // A forgotten day by text: the totals change, so the signature no longer counts
+      expect(await text('12/31 20 5')).toEqual([expect.stringContaining('tong $25.')])
+      const { signatures } = (await call(page)).body.data
+      expect(signatures[0]).toMatchObject({ year: 2027, signedName: null, isOutdated: true })
+      expect((await summary()).B23).toBeUndefined()
+      expect((await summary()).D18.v).toBe(100)
+      const view = (await call(`/tip-logs/clients/${client.id}?month=2027-12`)).body.data.tipLog
+      expect(view.yearRecord).toMatchObject({
+        current: null,
+        former: [{ signedName: 'Nguyễn Thị Lan', clearedSource: 'SMS' }],
+      })
+      expect(await sign()).toMatchObject({ signedOn: '2028-01-05', isOutdated: false })
+      expect((await summary()).B23.v).toBe('Nguyễn Thị Lan')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

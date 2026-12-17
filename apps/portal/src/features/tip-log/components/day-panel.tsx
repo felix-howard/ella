@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { formatMoney, yearOfDate } from '@ella/shared/tip-log'
 import type { DayEditor, DayEditors } from '../hooks/use-day-editors'
 import type { TipEntry, TipPageData, TipWorkplace } from '../lib/tip-api'
+import { isSignedYear } from '../lib/year-signatures'
 import { DayForm } from './day-form'
 import { DayQuestionPanel } from './day-question-panel'
 import { DaySummary } from './day-summary'
@@ -129,12 +130,19 @@ export function DayPanel({ date, data, editors }: DayPanelProps) {
         </div>
       )}
       {shown && !isLocked && (
-        <SalonDay
-          key={shown.id}
-          entry={entry}
-          editor={editors.editor(date, shown.id)}
-          isToday={date === data.today}
-        />
+        <>
+          <SalonDay
+            key={shown.id}
+            entry={entry}
+            editor={editors.editor(date, shown.id)}
+            isToday={date === data.today}
+          />
+          {isSignedYear(data, yearOfDate(date)) && (
+            <p className="mt-3 text-base text-slate-700">
+              {t('tips.sign.changeWarning', { year: yearOfDate(date) })}
+            </p>
+          )}
+        </>
       )}
     </>
   )

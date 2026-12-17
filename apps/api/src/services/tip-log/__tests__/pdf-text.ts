@@ -3,7 +3,7 @@ import { inflateSync } from 'node:zlib'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, type PDFPage } from 'pdf-lib'
 
 const utf16 = (hex: string) =>
-  String.fromCharCode(...(hex.match(/.{4}/g) ?? []).map((unit) => parseInt(unit, 16)))
+  String.fromCharCode(...(hex.match(/[0-9a-f]{4}/gi) ?? []).map((unit) => parseInt(unit, 16)))
 
 const contentOf = (stream: PDFRawStream) =>
   (stream.dict.get(PDFName.of('Filter'))
@@ -11,10 +11,10 @@ const contentOf = (stream: PDFRawStream) =>
     : Buffer.from(stream.contents)
   ).toString('latin1')
 
-/** Glyph number -> letters */
+/** Glyph number -> letters; several for glyphs like "ff" */
 function readCharacterTable(table: string): Map<number, string> {
   const lists = [...table.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)].map(([, list]) => list)
-  const pairs = [...lists.join('\n').matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>/gi)]
+  const pairs = [...lists.join('\n').matchAll(/<([0-9a-f]+)>\s*<([0-9a-f ]+)>/gi)]
   return new Map(pairs.map(([, glyph, letters]) => [parseInt(glyph, 16), utf16(letters)]))
 }
 

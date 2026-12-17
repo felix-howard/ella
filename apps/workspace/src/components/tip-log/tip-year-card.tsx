@@ -8,6 +8,7 @@ import { useOrgRole } from '../../hooks/use-org-role'
 import { tipLogApi, type TipStaffLog } from '../../lib/tip-log-api'
 import { toast } from '../../stores/toast-store'
 import { TipConfirmModal } from './tip-confirm-modal'
+import { TipYearRecord } from './tip-year-record'
 import type { TipLogChanges } from './use-tip-log'
 
 interface TipYearCardProps {
@@ -122,6 +123,8 @@ export function TipYearCard({ tipLog, changes, onMonthChange }: TipYearCardProps
           </tr>
         </tfoot>
       </table>
+
+      <TipYearRecord tipLog={tipLog} />
 
       <div className="mt-4 border-t border-border pt-4">
         {isLocked ? (

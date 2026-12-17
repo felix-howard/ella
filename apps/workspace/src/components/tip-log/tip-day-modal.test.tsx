@@ -38,19 +38,20 @@ const tipLog = {
   logDate: '2026-12-17',
   editableFrom: '2025-01-01',
   lockedYears: [],
+  signatures: [],
 } as unknown as TipStaffLog
 
 let root: ReturnType<typeof createRoot>
 const start = vi.fn<(change: TipLogChange) => void>()
 const onClose = vi.fn()
 
-async function open(day: TipDayRow | null) {
+async function open(day: TipDayRow | null, log = tipLog) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   const changes = { start, isPending: false, pendingKey: undefined }
   await act(async () =>
-    root.render(<TipDayModal tipLog={tipLog} day={day} changes={changes} onClose={onClose} />)
+    root.render(<TipDayModal tipLog={log} day={day} changes={changes} onClose={onClose} />)
   )
 }
 
@@ -137,6 +138,14 @@ describe('TipDayModal', () => {
     await press('common.save')
     expect(document.querySelector('[role=alert]')).not.toBeNull()
     expect(start).not.toHaveBeenCalled()
+  })
+
+  it('warns when the year of the chosen day is signed', async () => {
+    const signatures = [{ year: 2026, signedName: 'Lan Nguyen' }]
+    await open(null, { ...tipLog, signatures } as TipStaffLog)
+    expect(document.body.textContent).toContain('tipLog.day.signedYear')
+    await type('tipLog.day.date', '2025-12-16')
+    expect(document.body.textContent).not.toContain('tipLog.day.signedYear')
   })
 
   it('warns before a day that is already logged is replaced', async () => {

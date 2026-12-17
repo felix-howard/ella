@@ -1,7 +1,7 @@
 /** The HTTP side of the personal tip page: who gets in, limits, headers and answers */
 import { Prisma } from '@ella/db'
 import { Hono } from 'hono'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   trustProxyHeaders: true,
@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   makeTipReportFile: vi.fn(),
   recordTipReportShare: vi.fn(),
   updateTipWorkplace: vi.fn(),
+  loadTipYearReview: vi.fn(),
+  signTipYear: vi.fn(),
+  makeTipYearFile: vi.fn(),
 }))
 
 vi.mock('../../../lib/config', () => ({
@@ -48,6 +51,14 @@ vi.mock('../../../services/tip-log/tip-workplace-service', () => ({
   updateTipWorkplace: mocks.updateTipWorkplace,
 }))
 
+vi.mock('../../../services/tip-log/tip-year-service', () => ({
+  loadTipYearReview: mocks.loadTipYearReview,
+}))
+vi.mock('../../../services/tip-log/tip-year-signing', () => ({ signTipYear: mocks.signTipYear }))
+vi.mock('../../../services/tip-log/tip-year-export', () => ({
+  makeTipYearFile: mocks.makeTipYearFile,
+}))
+
 import { errorHandler } from '../../../middleware/error-handler'
 import { __resetRateLimitMapForTests } from '../../../middleware/rate-limiter'
 import { tipLogPublicRoute } from '../public'
@@ -67,6 +78,13 @@ const ENTRY = {
 }
 const SHOWN = { cashAmount: '45.00', cardAmount: '30.50', isDayOff: false, note: null }
 const SHARED = { workplaceId: 'work_1', version: 'a'.repeat(64) }
+const SIGNING = {
+  version: 'a'.repeat(64),
+  signedName: 'Lan',
+  signaturePngDataUrl: 'data:image/png;base64,AAAA',
+  isConfirmed: true,
+  hasStoppedWorking: false,
+}
 const AMOUNTS = { expected: null, isDayOff: false, cashAmount: '45', cardAmount: '30', note: null }
 
 const call = (path = '', method = 'GET', body?: unknown, ip = '203.0.113.1') =>
@@ -104,11 +122,15 @@ describe('public tip page', () => {
         call('/reports/2027-01/pdf?workplaceId=work_1'),
         call('/reports/2027-01/shares', 'POST', SHARED),
         call('/workplaces/work_1/name', 'PUT', { name: 'Queen Nails' }),
+        call('/years/2027'),
+        call('/years/2027/signature', 'POST', SIGNING),
+        call('/years/2027/xlsx'),
+        call('/years/2027/pdf'),
         app.request('/public/tips/short'),
         app.request(`/public/tips/${'%00'.repeat(43)}`),
       ])
       const bodies = new Set(await Promise.all(answers.map((answer) => answer.text())))
-      expect(answers.map((answer) => answer.status)).toEqual(Array(11).fill(404))
+      expect(answers.map((answer) => answer.status)).toEqual(Array(15).fill(404))
       expect(bodies.size).toBe(1)
       for (const change of [
         mocks.saveEntry,
@@ -118,6 +140,9 @@ describe('public tip page', () => {
         mocks.makeTipReportFile,
         mocks.recordTipReportShare,
         mocks.updateTipWorkplace,
+        mocks.loadTipYearReview,
+        mocks.signTipYear,
+        mocks.makeTipYearFile,
       ]) {
         expect(change).not.toHaveBeenCalled()
       }
@@ -394,5 +419,114 @@ describe('public tip page', () => {
   it.each(['2027-13', '2027-1', 'x'])('refuses the month %s', async (month) => {
     expect((await call(`?month=${month}`)).status).toBe(400)
     expect(mocks.loadTipPage).not.toHaveBeenCalled()
+  })
+
+  describe('a year', () => {
+    it('is signed for the tip log of the link, with where the request came from', async () => {
+      mocks.signTipYear.mockResolvedValue({ status: 'SIGNED' })
+      const answer = await call('/years/2027/signature?month=2027-12', 'POST', SIGNING)
+      expect(await answer.json()).toEqual({ success: true, data: VIEW })
+      expect(mocks.signTipYear).toHaveBeenCalledWith(LOG, {
+        year: 2027,
+        version: SIGNING.version,
+        signedName: 'Lan',
+        signaturePngDataUrl: SIGNING.signaturePngDataUrl,
+        hasStoppedWorking: false,
+        ipAddress: '203.0.113.1',
+        userAgent: null,
+      })
+      // Without a trusted proxy the address is not known, and none is made up
+      mocks.trustProxyHeaders = false
+      await call('/years/2027/signature', 'POST', SIGNING)
+      expect(mocks.signTipYear.mock.lastCall![1].ipAddress).toBeNull()
+    })
+
+    it('takes a drawing of usual size, and no large bodies anywhere else', async () => {
+      mocks.signTipYear.mockResolvedValue({ status: 'SIGNED' })
+      const drawing = (length: number) => ({
+        ...SIGNING,
+        signaturePngDataUrl: `data:image/png;base64,${'A'.repeat(length)}`,
+      })
+      const statusOf = async (path: string, method: string, length: number) =>
+        (await call(path, method, drawing(length))).status
+      expect(await statusOf('/years/2027/signature', 'POST', 600_000)).toBe(200)
+      expect(await statusOf('/years/2027/signature', 'POST', 720_000)).toBe(400)
+      expect(await statusOf('/years/2027/signature', 'POST', 900_000)).toBe(413)
+      expect(await statusOf('/settings', 'PATCH', 20_000)).toBe(413)
+      expect(await statusOf('/entries/signature', 'PUT', 20_000)).toBe(413)
+      expect(mocks.signTipYear).toHaveBeenCalledTimes(1)
+    })
+
+    it('answers problems without a 404, which would mean a dead link', async () => {
+      const problems = [
+        ['CHANGED', 409, 'TIP_YEAR_CHANGED'],
+        ['YEAR_NOT_OVER', 400, 'YEAR_NOT_OVER'],
+        ['SIGNATURE_NOT_STORED', 503, 'SIGNATURE_NOT_STORED'],
+      ] as const
+      for (const [status, expected, error] of problems) {
+        mocks.signTipYear.mockResolvedValue({ status })
+        const answer = await call('/years/2027/signature', 'POST', SIGNING)
+        expect([answer.status, (await answer.json()).error]).toEqual([expected, error])
+      }
+    })
+  })
+  describe('a file of a year', () => {
+    const FILE = { status: 'OK', file: Buffer.from('x'), fileName: 'tip-log-2027-lan.pdf' }
+    const open = (format: string) =>
+      app.request(`/public/tips/${TOKEN}/years/2027/${format}`, {
+        headers: { Accept: 'text/html,application/xhtml+xml' },
+      })
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2028-01-10T18:00:00Z') })
+      mocks.findTipLogByToken.mockResolvedValue({
+        ...LOG,
+        accessToken: TOKEN,
+        timezone: 'America/Chicago',
+      })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('answers a phone with a page to read and a way back when there is none', async () => {
+      for (const [code, status] of [
+        ['NOTHING_LOGGED', 400],
+        ['BUSY', 503],
+      ] as const) {
+        mocks.makeTipYearFile.mockResolvedValue({ status: code })
+        const answer = await open('xlsx')
+        expect(answer.status).toBe(status)
+        expect(answer.headers.get('content-type')).toContain('text/html')
+        expect(await answer.text()).toContain(`/tips/${TOKEN}"`)
+        expect(await (await call('/years/2027/xlsx')).json()).toMatchObject({ error: code })
+      }
+    })
+
+    it('never shows a raw error on a phone, and logs no more than its name', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      mocks.makeTipYearFile.mockRejectedValue(new RangeError('about Lan'))
+      const answer = await open('pdf')
+      expect(answer.status).toBe(500)
+      expect(await answer.text()).toContain(`/tips/${TOKEN}"`)
+      expect(log.mock.calls).toEqual([['[TipLog] File of a year failed:', 'RangeError']])
+      log.mockRestore()
+    })
+
+    it('is made 3 times a minute as PDF and 10 times as Excel', async () => {
+      mocks.makeTipYearFile.mockImplementation(async (_log, { format }) => ({ ...FILE, format }))
+      for (const [format, most] of [
+        ['pdf', 3],
+        ['xlsx', 10],
+      ] as const) {
+        for (let count = 0; count < most; count += 1) {
+          expect((await open(format)).status).toBe(200)
+        }
+        const refused = await open(format)
+        expect(refused.status).toBe(429)
+        expect(refused.headers.get('retry-after')).toBe('60')
+        expect(await refused.text()).toContain('Please wait a minute')
+      }
+    })
   })
 })

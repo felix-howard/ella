@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   send: vi.fn(),
   findSummaries: vi.fn(),
   sendSummaries: vi.fn(),
+  findSignatures: vi.fn(),
+  sendSignatures: vi.fn(),
   config: { nodeEnv: 'production', tipLog: { remindersEnabled: true } },
 }))
 
@@ -26,6 +28,10 @@ vi.mock('../../services/tip-log/tip-monthly-summary', () => ({
   findDueSummaries: mocks.findSummaries,
   sendSummaries: mocks.sendSummaries,
 }))
+vi.mock('../../services/tip-log/tip-signature-reminder', () => ({
+  findDueSignatureReminders: mocks.findSignatures,
+  sendSignatureReminders: mocks.sendSignatures,
+}))
 vi.mock('../../services/tip-log/tip-reminder-sending', () => ({ sendReminders: mocks.send }))
 
 import { sendTipRemindersJob } from '../send-tip-reminders'
@@ -45,6 +51,8 @@ describe('tip reminder job', () => {
     mocks.requestWaiting.mockResolvedValue(2)
     mocks.findDue.mockResolvedValue([])
     mocks.findSummaries.mockResolvedValue([])
+    mocks.findSignatures.mockResolvedValue([])
+    mocks.sendSignatures.mockResolvedValue({ sent: 1, skipped: 0, failed: 0 })
     mocks.sendSummaries.mockImplementation(async (ids: string[]) => ({
       sent: ids.length,
       skipped: 0,
@@ -79,6 +87,16 @@ describe('tip reminder job', () => {
     expect(mocks.send).not.toHaveBeenCalled()
     expect(mocks.findSummaries).not.toHaveBeenCalled()
     expect(mocks.sendSummaries).not.toHaveBeenCalled()
+    expect(mocks.findSignatures).not.toHaveBeenCalled()
+    expect(mocks.sendSignatures).not.toHaveBeenCalled()
+  })
+
+  it('sends texts about signing before it looks for the reminders of the day', async () => {
+    mocks.findSignatures.mockResolvedValue(['log-1'])
+    expect(await job.handler({ step })).toMatchObject({ sent: 1 })
+    expect(mocks.sendSignatures).toHaveBeenCalledWith(['log-1'])
+    const [sent] = mocks.sendSignatures.mock.invocationCallOrder
+    expect(sent).toBeLessThan(mocks.findDue.mock.invocationCallOrder[0])
   })
 
   it('sends in groups with a step of its own for each', async () => {

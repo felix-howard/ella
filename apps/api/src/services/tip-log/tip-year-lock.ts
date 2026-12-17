@@ -1,4 +1,8 @@
-/** Closing a year of a tip log. Nobody can change a closed year: not the tech, not staff. */
+/**
+ * Closing a year of a tip log. Nobody can change a closed year: not the tech, not staff.
+ * Closing and reopening change no day, so a signature stays valid; the first change after
+ * reopening clears it.
+ */
 import { prisma } from '../../lib/db'
 import { localToday, yearOf } from './tip-dates'
 import { lockTipYear } from './tip-locks'

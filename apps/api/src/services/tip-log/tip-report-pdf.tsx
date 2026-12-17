@@ -7,6 +7,7 @@ import { Document, Page, renderToBuffer, StyleSheet, Text, View } from '@react-p
 import { formatMoney, formatMonth } from '@ella/shared/tip-log'
 import { PDF_FONT_FAMILY, pdfText, registerPdfFonts } from '../../lib/pdf-fonts'
 import { monthOf, monthRange, yearOf, type WorkDate } from './tip-dates'
+import { dayInEnglish, dayInVietnamese, keepWhole } from './tip-pdf-text'
 import { isYearPeriod, type TipReport } from './tip-report-periods'
 
 const styles = StyleSheet.create({
@@ -35,23 +36,6 @@ const styles = StyleSheet.create({
   bold: { fontWeight: 700 },
   footer: { marginTop: 32, fontSize: 10, color: '#475569' },
 })
-
-const LONGEST_WHOLE_WORD = 24
-/**
- * English rules for splitting words break Vietnamese ones in the wrong place. Only a
- * word that cannot fit in a line is split.
- */
-const keepWhole = (word: string) =>
-  word.length <= LONGEST_WHOLE_WORD ? [word] : (word.match(/.{1,12}/gsu) ?? [word])
-
-/** "Jan 31, 2027" */
-const dayInEnglish = (date: WorkDate) =>
-  new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    new Date(`${date}T00:00:00Z`)
-  )
-/** "31 tháng 1, 2027": no doubt about which number is the month */
-const dayInVietnamese = (date: WorkDate) =>
-  `${Number(date.slice(8))} tháng ${monthOf(date)}, ${yearOf(date)}`
 
 export interface TipReportContent {
   displayName: string

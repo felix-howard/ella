@@ -31,6 +31,7 @@ import {
   type TipReportStatus,
 } from './tip-report-periods'
 import { missingDays, monthTotals, trackedFrom, yearTotals, type TipTotals } from './tip-totals'
+import { pageSignatures, type TipPageSignature } from './tip-year-signature'
 
 /** A month written YYYY-MM */
 export type TipMonth = string
@@ -89,6 +90,8 @@ export interface TipPageView {
   year: MoneyTotals & { year: number; months: (MoneyTotals & { month: number })[] }
   /** For the salons, of this year and last year, latest first */
   reports: TipPageReport[]
+  /** This year and last year as far as there are tips to sign, latest first */
+  signatures: TipPageSignature[]
 }
 
 const monthKey = (date: WorkDate): TipMonth => date.slice(0, 7)
@@ -120,8 +123,14 @@ export async function findTipLogByToken(accessToken: string): Promise<TipLog | n
 }
 
 export type TipPageResult =
-  /** `shownRows` and `reports` are what is behind `view`, for staff only */
-  | { status: 'OK'; view: TipPageView; shownRows: TipEntry[]; reports: TipReport[] }
+  /** Besides `view`: what is behind it, for staff only */
+  | {
+      status: 'OK'
+      view: TipPageView
+      shownRows: TipEntry[]
+      reports: TipReport[]
+      hasDaysInYear: boolean
+    }
   | { status: 'INVALID_MONTH' }
 
 /**
@@ -149,7 +158,7 @@ export async function loadTipPage(
   const year = yearOf(monthStart)
   const { from, to } = monthRange(year, monthOf(monthStart))
   const isOfLog = { organizationId, tipLogId }
-  const [rows, firstEntry, workplaces, lockedYears, reportSources] = await Promise.all([
+  const [rows, firstEntry, workplaces, tipYears, reportSources] = await Promise.all([
     prisma.tipEntry.findMany({
       where: {
         ...isOfLog,
@@ -172,9 +181,15 @@ export async function loadTipPage(
       select: { id: true, name: true, isActive: true },
     }),
     prisma.tipYear.findMany({
-      where: { tipLogId, lockedAt: { not: null } },
+      where: { tipLogId },
       orderBy: { year: 'asc' },
-      select: { year: true },
+      select: {
+        year: true,
+        lockedAt: true,
+        signedName: true,
+        signedAt: true,
+        _count: { select: { formerSignatures: true } },
+      },
     }),
     loadReportSources(organizationId, [tipLogId], firstReportYear(log, now)),
   ])
@@ -193,6 +208,7 @@ export async function loadTipPage(
     status: 'OK',
     shownRows,
     reports,
+    hasDaysInYear: rows.some((row) => yearOf(workDateFromDb(row.workDate)) === year),
     view: {
       displayName: log.displayName,
       language: log.language,
@@ -201,7 +217,7 @@ export async function loadTipPage(
       logDate,
       firstMonth,
       lastMonth,
-      lockedYears: lockedYears.map((locked) => locked.year),
+      lockedYears: tipYears.filter(({ lockedAt }) => lockedAt !== null).map(({ year }) => year),
       workplaces,
       entries: shownRows.map((row) => ({
         date: workDateFromDb(row.workDate),
@@ -235,6 +251,11 @@ export async function loadTipPage(
         version: tipReportVersion(report, log, nameOf(report.workplaceId)),
         fileName: tipReportFileName(log.displayName, report.period),
       })),
+      signatures: pageSignatures(
+        new Set(reportSources.months.map((item) => yearOf(`${item.month}-01`))),
+        tipYears,
+        { timezone, now }
+      ),
     },
   }
 }

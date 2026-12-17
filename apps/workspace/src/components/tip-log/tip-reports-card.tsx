@@ -4,23 +4,13 @@ import { useMutation } from '@tanstack/react-query'
 import { Download, Loader2, Send } from 'lucide-react'
 import { formatMoney, formatMonth, formatShortDay, yearOfDate } from '@ella/shared/tip-log'
 import { Button, Card, cn } from '@ella/ui'
+import { saveFile } from '../../lib/save-file'
 import { tipLogApi, type TipSalonReport, type TipStaffLog } from '../../lib/tip-log-api'
 import { toast } from '../../stores/toast-store'
 import { tipLogErrorText } from './tip-log-errors'
 import { workplaceLabel } from './tip-log-labels'
 
 const keyOf = ({ workplaceId, period }: TipSalonReport) => `${workplaceId} ${period}`
-
-function saveFile(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 0)
-}
 
 export function TipReportsCard({ tipLog }: { tipLog: TipStaffLog }) {
   const { t, i18n } = useTranslation()

@@ -15,6 +15,7 @@ import {
   notifyAdminStaffChatJob,
   notifyStaffOnUploadJob,
   processTipSmsJob,
+  sendTipRemindersJob,
 } from '../jobs'
 import { config } from '../lib/config'
 
@@ -29,6 +30,7 @@ export const registeredInngestFunctions = [
   deleteExpiredIdentityDocsJob,
   createClientDriveStructureJob,
   processTipSmsJob,
+  sendTipRemindersJob,
 ]
 
 // Security check: Production requires signing key

@@ -47,6 +47,10 @@ export interface TipSmsCopy {
   invite(office: string, person: string, url: string): string
   /** Sent by staff to a tech who has agreed to texts before, after the link changed */
   newLink(person: string, url: string): string
+  /** `person` only when the phone is shared */
+  remindDay(person?: string): string
+  /** Once a week, after daily reminders stayed unanswered */
+  remindWeek(person: string | undefined, missingDays: number, url: string): string
   edit(url: string): string
   help(): string
   started(): string
@@ -157,6 +161,10 @@ const VI: TipSmsCopy = {
       `Link moi vao so tip cua ${person || 'ban'}: ${url}`,
       `Link moi vao so tip: ${url}`
     ),
+  remindDay: (person) =>
+    `${prefix(person)}Hom nay duoc bao nhieu tip? Nhan 2 so: tien mat roi the. Vi du 45 30. Nghi thi nhan NGHI.`,
+  remindWeek: (person, missing, url) =>
+    `${prefix(person)}Tuan qua con thieu ${missing} ngay. Ghi bu tai: ${url}\nNgung nhan tin: STOP`,
   edit: (url) => `Muon sua: nhan ngay va 2 so dung, vi du 12/17 45 30, hoac mo ${url}`,
   help: () =>
     'Moi toi nhan 2 so: tien mat roi the, vi du 45 30. Nghi lam: NGHI. Xem tong: TONG. Sua: SUA. Trang cua ban: LINK. Ngung nhan tin: STOP',
@@ -246,6 +254,10 @@ const EN: TipSmsCopy = {
       person ? `New link to the tip log of ${person}: ${url}` : `New link to your tip log: ${url}`,
       `New link to your tip log: ${url}`
     ),
+  remindDay: (person) =>
+    `${prefix(person)}How much in tips today? Text 2 numbers: cash then card. Example: 45 30. Day off: text OFF.`,
+  remindWeek: (person, missing, url) =>
+    `${prefix(person)}${missing} ${missing === 1 ? 'day is' : 'days are'} missing in the past week. Fill in: ${url}\nTo stop: STOP`,
   edit: (url) =>
     `To fix a day, text the date and 2 correct numbers, like 12/17 45 30, or open ${url}`,
   help: () =>

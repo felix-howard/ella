@@ -5,11 +5,16 @@
 import { createHash } from 'node:crypto'
 import { Prisma } from '@ella/db'
 import { prisma } from '../../lib/db'
+import { forEachLimited } from '../../lib/for-each-limited'
 import { inngest } from '../../lib/inngest'
 import { isValidPhoneNumber } from '../sms/twilio-client'
 import { cleanText, truncateText } from './tip-text-input'
 
 const MAX_BODY_LENGTH = 1600
+/** Long enough for the normal way: event, AI and reply */
+const WAITING_AFTER_MS = 2 * 60 * 1000
+const MAX_WAITING_TEXTS = 1000
+const REQUEST_AT_ONCE = 10
 
 export interface TipOrganization {
   id: string
@@ -53,6 +58,32 @@ export async function requestTipSmsProcessing(message: {
     console.error(`[TipLog] Text ${message.id} is stored but waits for processing: ${reason}`)
     return false
   }
+}
+
+/**
+ * Asks again for texts that nobody handled, because an event got lost or the job
+ * gave up. Once per phone: one run handles all texts of a phone, oldest first.
+ */
+export async function requestWaitingTipTexts(now: Date = new Date()): Promise<number> {
+  const messages = await prisma.tipSmsMessage.findMany({
+    where: {
+      direction: 'INBOUND',
+      processedAt: null,
+      createdAt: { lt: new Date(now.getTime() - WAITING_AFTER_MS) },
+    },
+    // Latest first: texts that can never be handled must not keep out new ones
+    orderBy: { createdAt: 'desc' },
+    take: MAX_WAITING_TEXTS,
+    select: { id: true, organizationId: true, phone: true },
+  })
+  const byPhone = new Map(
+    messages.map((message) => [tipPhoneKey(message.organizationId, message.phone), message])
+  )
+  let requested = 0
+  await forEachLimited([...byPhone.values()], REQUEST_AT_ONCE, async (message) => {
+    if (await requestTipSmsProcessing(message)) requested += 1
+  })
+  return requested
 }
 
 export type ReceiveTipSmsResult = 'RECEIVED' | 'DUPLICATE' | 'IGNORED'

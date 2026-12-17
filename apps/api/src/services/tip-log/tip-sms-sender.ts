@@ -58,8 +58,14 @@ function statusCallback(messageId: string): string | undefined {
   return url.toString()
 }
 
-/** Sends a stored text. Calling it again for the same text does nothing. */
-export async function deliverTipSms(messageId: string): Promise<void> {
+/**
+ * Sends a stored text. Calling it again for the same text does nothing.
+ * `validForSeconds` is for texts that are useless or not allowed later on.
+ */
+export async function deliverTipSms(
+  messageId: string,
+  { validForSeconds }: { validForSeconds?: number } = {}
+): Promise<void> {
   const message = await prisma.tipSmsMessage.findFirst({
     where: { id: messageId, direction: 'OUTBOUND', twilioStatus: 'pending' },
     select: {
@@ -88,6 +94,12 @@ export async function deliverTipSms(messageId: string): Promise<void> {
     return
   }
 
+  if (validForSeconds !== undefined && validForSeconds < 1) {
+    console.warn(`[TipLog] Text ${messageId} not sent: too late`)
+    await finish({ twilioStatus: 'failed' })
+    return
+  }
+
   const result = await sendSms({
     to: phone,
     // Never a messaging service: STOP would then also block the office number
@@ -96,6 +108,7 @@ export async function deliverTipSms(messageId: string): Promise<void> {
     statusCallback: statusCallback(messageId),
     // After a timeout the text may have gone out already
     maxRetries: 0,
+    ...(validForSeconds === undefined ? {} : { validForSeconds }),
   })
   if (result.success) {
     await finish({ twilioStatus: result.status ?? 'queued', twilioSid: result.sid })

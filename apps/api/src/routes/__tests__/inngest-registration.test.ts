@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { createClientDriveStructureJob, deleteExpiredIdentityDocsJob } from '../../jobs'
+import {
+  createClientDriveStructureJob,
+  deleteExpiredIdentityDocsJob,
+  processTipSmsJob,
+  sendTipRemindersJob,
+} from '../../jobs'
 import { registeredInngestFunctions } from '../inngest'
 
 describe('Inngest route registration', () => {
@@ -10,5 +15,10 @@ describe('Inngest route registration', () => {
 
   it('registers the asynchronous client Drive structure job', () => {
     expect(registeredInngestFunctions).toContain(createClientDriveStructureJob)
+  })
+
+  it('registers the tip log jobs', () => {
+    expect(registeredInngestFunctions).toContain(processTipSmsJob)
+    expect(registeredInngestFunctions).toContain(sendTipRemindersJob)
   })
 })

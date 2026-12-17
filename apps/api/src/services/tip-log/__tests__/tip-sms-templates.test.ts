@@ -52,6 +52,8 @@ const longest = (language: Language): TipReply[] => [
   renderTipReply(language, 'invite', '', '', longUrl),
   renderTipReply(language, 'newLink', longName, longUrl),
   renderTipReply(language, 'newLink', '', longUrl),
+  renderTipReply(language, 'remindDay', longName),
+  renderTipReply(language, 'remindWeek', longName, 7, longUrl),
   renderTipReply(language, 'edit', longUrl),
   renderTipReply(language, 'help'),
   renderTipReply(language, 'started'),
@@ -107,6 +109,19 @@ describe('wording', () => {
       expect(body).toContain(longUrl)
       expect(body).toContain('YES')
     }
+  })
+
+  it('reminds, and names the person only on a shared phone', () => {
+    const url = 'https://x.co/tips/a'
+    expect(renderTipReply('VI', 'remindDay').body).toBe(
+      'Hom nay duoc bao nhieu tip? Nhan 2 so: tien mat roi the. Vi du 45 30. Nghi thi nhan NGHI.'
+    )
+    expect(renderTipReply('VI', 'remindDay', 'Lan').body).toMatch(/^Lan: Hom nay/)
+    expect(renderTipReply('VI', 'remindWeek', undefined, 4, url).body).toBe(
+      'Tuan qua con thieu 4 ngay. Ghi bu tai: https://x.co/tips/a\nNgung nhan tin: STOP'
+    )
+    expect(renderTipReply('EN', 'remindWeek', undefined, 1, url).body).toMatch(/^1 day is missing/)
+    expect(renderTipReply('EN', 'remindWeek', 'Lan', 4, url).body).toMatch(/^Lan: 4 days are/)
   })
 
   it('confirms a saved day with the total of the month', () => {

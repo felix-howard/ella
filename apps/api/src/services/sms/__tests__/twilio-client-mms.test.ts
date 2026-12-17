@@ -69,4 +69,17 @@ describe('twilio SMS options', () => {
     expect(mocks.create).toHaveBeenCalledTimes(1)
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ from: '+15559999999' }))
   })
+
+  it('limits how long Twilio may hold back a text only when asked to', async () => {
+    mocks.create.mockResolvedValue({ sid: 'SM1' })
+    await sendSms(text)
+    expect(mocks.create.mock.lastCall![0]).not.toHaveProperty('validityPeriod')
+    await sendSms({ ...text, validForSeconds: 900 })
+    expect(mocks.create).toHaveBeenLastCalledWith(expect.objectContaining({ validityPeriod: 900 }))
+    // More than 10 hours is an error for Twilio
+    await sendSms({ ...text, validForSeconds: 46_800 })
+    expect(mocks.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ validityPeriod: 36_000 })
+    )
+  })
 })

@@ -14,6 +14,7 @@ import type { TipPageData } from '../lib/tip-api'
 import { dismissWelcome, isWelcomeDismissed } from '../lib/welcome-dismissed'
 import { HelpSection } from './help-section'
 import { MONTH_SECTION_ID, MonthSection } from './month-section'
+import { REPORT_LINK_HASH, REPORT_SECTION_ID, SalonReportSection } from './salon-report-section'
 import { SettingsSection } from './settings-section'
 import { TipLanguageSwitch } from './tip-language-switch'
 import { TODAY_CARD_ID, TodayCard } from './today-card'
@@ -51,6 +52,11 @@ export function TipLogSections({ token, data, page }: TipLogSectionsProps) {
   useEffect(() => {
     if (requestedDate.current && goToDayRow(requestedDate.current)) requestedDate.current = null
   }, [openDates, shownMonth])
+
+  // The text about last month opens the page here
+  useEffect(() => {
+    if (window.location.hash === REPORT_LINK_HASH) goToSection(REPORT_SECTION_ID)
+  }, [])
 
   const openDay = async (date: string) => {
     requestedDate.current = date
@@ -113,6 +119,7 @@ export function TipLogSections({ token, data, page }: TipLogSectionsProps) {
           )
         }
       />
+      <SalonReportSection token={token} data={data} page={page} />
       <YearSection data={data} page={page} />
       <HelpSection />
       <SettingsSection

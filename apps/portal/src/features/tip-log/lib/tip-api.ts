@@ -3,7 +3,7 @@
  * Every call answers with the complete page, also after a change.
  */
 import type { TipDayValues } from '@ella/shared/tip-log'
-import { ApiError, request } from '../../../lib/api-client'
+import { API_BASE_URL, ApiError, request, requestBlob } from '../../../lib/api-client'
 
 /** Phones in a salon basement can wait forever; better to offer a retry */
 const REQUEST_TIMEOUT_MS = 20_000
@@ -31,6 +31,32 @@ export interface TipWorkplace {
 
 export type TipReminderState = 'STOPPED' | 'NOT_ACCEPTED' | 'PAUSED_BY_OFFICE' | 'OFF' | 'ON'
 
+export type TipReportStatus =
+  | 'NOT_SHARED'
+  /** Opened to share with the numbers of now; nobody knows whether the salon got it */
+  | 'SHARED'
+  /** Tips were changed after it was opened to share */
+  | 'CHANGED'
+
+/** What one salon can be given, with everything the PDF says */
+export interface TipReport extends TipTotals {
+  workplaceId: string
+  /** YYYY-MM, or YYYY for a finished year */
+  period: string
+  isOver: boolean
+  /** Last day in it: today while the month is still running */
+  through: string
+  yearToDate: TipTotals
+  status: TipReportStatus
+  /** YYYY-MM-DD */
+  sharedOn: string | null
+  version: string
+  fileName: string
+}
+
+/** One report in the version that is on screen */
+export type TipReportTarget = Pick<TipReport, 'workplaceId' | 'period' | 'version'>
+
 export interface TipPageData {
   displayName: string
   language: TipLanguage
@@ -49,6 +75,8 @@ export interface TipPageData {
   entries: TipEntry[]
   month: TipTotals & { month: string; missingDays: string[] }
   year: TipTotals & { year: number; months: (TipTotals & { month: number })[] }
+  /** Of this year and last year, latest first */
+  reports: TipReport[]
 }
 
 /** The day to change, with what the page showed (null: an empty day) */
@@ -64,31 +92,40 @@ export interface TipSettings {
   reminderEnabled?: boolean
 }
 
+const pathOf = (token: string, path: string) => `/public/tips/${encodeURIComponent(token)}${path}`
+
+async function withTimeout<T>(run: (options: RequestInit) => Promise<T>): Promise<T> {
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    return await run({ signal: timeout.signal, referrerPolicy: 'no-referrer' })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function call(
   token: string,
   path: string,
   month: string | null,
   method = 'GET',
-  body?: object
+  body?: object,
+  extra?: RequestInit
 ): Promise<TipPageData> {
   const query = month ? `?month=${month}` : ''
-  const timeout = new AbortController()
-  const timer = setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS)
-  try {
-    const { data } = await request<{ data: TipPageData }>(
-      `/public/tips/${encodeURIComponent(token)}${path}${query}`,
-      {
-        method,
-        signal: timeout.signal,
-        referrerPolicy: 'no-referrer',
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      }
-    )
-    return data
-  } finally {
-    clearTimeout(timer)
-  }
+  const { data } = await withTimeout((options) =>
+    request<{ data: TipPageData }>(pathOf(token, path) + query, {
+      ...options,
+      ...extra,
+      method,
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    })
+  )
+  return data
 }
+
+const reportPath = (token: string, { period }: TipReportTarget, path: string) =>
+  pathOf(token, `/reports/${encodeURIComponent(period)}${path}`)
 
 /** `month` is the month on screen (YYYY-MM), null for the current one */
 export const tipApi = {
@@ -115,6 +152,41 @@ export const tipApi = {
     call(token, '/settings', month, 'PATCH', settings),
 
   acceptReminders: (token: string, month: string | null) => call(token, '/accept', month, 'POST'),
+
+  /** The PDF of exactly this version, or a refusal when the numbers changed */
+  getReportPdf(token: string, target: TipReportTarget): Promise<Blob> {
+    const { workplaceId, version } = target
+    const query = new URLSearchParams({ workplaceId, version })
+    return withTimeout((options) =>
+      requestBlob(`${reportPath(token, target, '/pdf')}?${query}`, options)
+    )
+  },
+
+  /** For the browser itself to download, with the numbers of now */
+  reportDownloadUrl(token: string, target: TipReportTarget): string {
+    const query = new URLSearchParams({ workplaceId: target.workplaceId })
+    return `${API_BASE_URL}${reportPath(token, target, '/pdf')}?${query}`
+  },
+
+  /** Remembers that this version was opened to share */
+  recordShare: (
+    token: string,
+    month: string | null,
+    { period, workplaceId, version }: TipReportTarget
+  ) =>
+    call(
+      token,
+      `/reports/${encodeURIComponent(period)}/shares`,
+      month,
+      'POST',
+      { workplaceId, version },
+      // Arrives also when the phone has switched to the app that was chosen
+      { keepalive: true }
+    ),
+
+  /** Only for a salon without a name */
+  nameWorkplace: (token: string, month: string | null, workplaceId: string, name: string) =>
+    call(token, `/workplaces/${encodeURIComponent(workplaceId)}/name`, month, 'PUT', { name }),
 }
 
 export type TipFailure =

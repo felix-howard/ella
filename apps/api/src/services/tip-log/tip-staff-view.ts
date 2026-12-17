@@ -18,6 +18,7 @@ import {
 import type { TipEntrySnapshot } from './tip-entry-values'
 import { findLastTipInvitation, type LastTipInvitation } from './tip-invitation'
 import { loadTipPage, type TipMonth, type TipPageEntry, type TipPageView } from './tip-page-view'
+import { summarizeTipReports, type TipReportSummary } from './tip-report-periods'
 import { tipLogUrl } from './tip-sms-recording'
 import { tipStaffStatus, type TipStaffStatus } from './tip-staff-status'
 import { isLoggedOnTime } from './tip-totals'
@@ -51,6 +52,8 @@ export interface TipStaffView extends Omit<TipPageView, 'entries'> {
   editableFrom: WorkDate
   lastEntryDate: WorkDate | null
   entries: TipStaffEntry[]
+  /** What the salons were given so far */
+  salonReports: TipReportSummary
 }
 
 export type TipStaffViewResult =
@@ -103,6 +106,7 @@ export async function loadTipStaffView(
       canSendTexts: owner.organization.tipPhoneNumber !== null,
       editableFrom: `${yearOf(localToday(now, timezone)) - 1}-01-01`,
       lastEntryDate,
+      salonReports: summarizeTipReports(page.reports),
       entries: page.view.entries.map((entry, index) => {
         const row = page.shownRows[index]
         return {

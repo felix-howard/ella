@@ -57,7 +57,13 @@ export async function addTipWorkplace(
 
 /** Closing a salon keeps its tips; it only takes no new days */
 export async function updateTipWorkplace(
-  input: TipLogTarget & { workplaceId: string; name?: string; isActive?: boolean }
+  input: TipLogTarget & {
+    workplaceId: string
+    name?: string
+    isActive?: boolean
+    /** Leaves a salon that already has a name as it is */
+    onlyIfUnnamed?: boolean
+  }
 ): Promise<TipWorkplaceResult> {
   const { organizationId, tipLogId, workplaceId, isActive, actor } = input
   const name = input.name === undefined ? undefined : normalizeName(input.name)
@@ -72,6 +78,8 @@ export async function updateTipWorkplace(
     })
     const current = workplaces.find(({ id }) => id === workplaceId)
     if (!current) return { status: 'NOT_FOUND' } as const
+
+    if (input.onlyIfUnnamed && current.name) return { status: 'UNCHANGED' } as const
 
     const others = workplaces.filter(({ id }) => id !== workplaceId)
     const activeOthers = others.filter((other) => other.isActive)

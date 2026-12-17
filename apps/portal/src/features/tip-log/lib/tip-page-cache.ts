@@ -8,13 +8,14 @@ import { tipApi, type TipEntry, type TipPageData } from './tip-api'
 
 const FRESH_FOR_MS = 10_000
 
-function withLogDayOf(page: TipPageData, other: TipPageData): TipPageData {
+/** The day to log now and the reports are the same on the page of every month */
+function withSharedPartOf(page: TipPageData, other: TipPageData): TipPageData {
   const isLogDay = ({ date }: TipEntry) => date === page.logDate
   const entries = [
     ...other.entries.filter((entry) => !isLogDay(entry)),
     ...page.entries.filter(isLogDay),
   ]
-  return { ...other, entries }
+  return { ...other, entries, reports: page.reports }
 }
 
 export function tipPageCache(queryClient: QueryClient, token: string) {
@@ -52,9 +53,8 @@ export function tipPageCache(queryClient: QueryClient, token: string) {
         const page = await run()
         // The same for reads that started while the change was on its way
         await stopReads()
-        // The day to log now is on the page of every month
         queryClient.setQueriesData<TipPageData>({ queryKey: allMonths }, (other) =>
-          other?.logDate === page.logDate ? withLogDayOf(page, other) : other
+          other?.logDate === page.logDate ? withSharedPartOf(page, other) : other
         )
         queryClient.setQueryData(query(month).queryKey, page)
         // The other months are read again when they are shown; until then their

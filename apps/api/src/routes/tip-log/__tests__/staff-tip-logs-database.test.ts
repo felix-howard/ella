@@ -799,7 +799,7 @@ describe.skipIf(!databaseUrl)('tip logs for staff on Postgres', () => {
         let before: number
         do {
           before = queries.count
-          await new Promise((done) => setTimeout(done, 250))
+          await new Promise((done) => setTimeout(done, 750))
         } while (queries.count !== before)
       }
       const count = async () => {
@@ -831,7 +831,7 @@ describe.skipIf(!databaseUrl)('tip logs for staff on Postgres', () => {
       const many = await count()
       expect([one.total, many.total]).toEqual([1, 501])
       expect(many.queries).toBe(one.queries)
-      expect(one.queries).toBe(5)
+      expect(one.queries).toBe(6)
     })
   })
 

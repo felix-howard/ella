@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   deleteEntry: vi.fn(),
   acceptTipLog: vi.fn(),
   updateTipLogSettings: vi.fn(),
+  makeTipReportFile: vi.fn(),
+  recordTipReportShare: vi.fn(),
+  updateTipWorkplace: vi.fn(),
 }))
 
 vi.mock('../../../lib/config', () => ({
@@ -37,6 +40,13 @@ vi.mock('../../../services/tip-log/tip-log-service', () => ({
   acceptTipLog: mocks.acceptTipLog,
   updateTipLogSettings: mocks.updateTipLogSettings,
 }))
+vi.mock('../../../services/tip-log/tip-salon-report-service', () => ({
+  makeTipReportFile: mocks.makeTipReportFile,
+  recordTipReportShare: mocks.recordTipReportShare,
+}))
+vi.mock('../../../services/tip-log/tip-workplace-service', () => ({
+  updateTipWorkplace: mocks.updateTipWorkplace,
+}))
 
 import { errorHandler } from '../../../middleware/error-handler'
 import { __resetRateLimitMapForTests } from '../../../middleware/rate-limiter'
@@ -56,6 +66,7 @@ const ENTRY = {
   note: null,
 }
 const SHOWN = { cashAmount: '45.00', cardAmount: '30.50', isDayOff: false, note: null }
+const SHARED = { workplaceId: 'work_1', version: 'a'.repeat(64) }
 const AMOUNTS = { expected: null, isDayOff: false, cashAmount: '45', cardAmount: '30', note: null }
 
 const call = (path = '', method = 'GET', body?: unknown, ip = '203.0.113.1') =>
@@ -90,17 +101,23 @@ describe('public tip page', () => {
         call('/entries/2027-01-05', 'DELETE', { expected: null }),
         call('/settings', 'PATCH', { language: 'EN' }),
         call('/accept', 'POST'),
+        call('/reports/2027-01/pdf?workplaceId=work_1'),
+        call('/reports/2027-01/shares', 'POST', SHARED),
+        call('/workplaces/work_1/name', 'PUT', { name: 'Queen Nails' }),
         app.request('/public/tips/short'),
         app.request(`/public/tips/${'%00'.repeat(43)}`),
       ])
       const bodies = new Set(await Promise.all(answers.map((answer) => answer.text())))
-      expect(answers.map((answer) => answer.status)).toEqual(Array(8).fill(404))
+      expect(answers.map((answer) => answer.status)).toEqual(Array(11).fill(404))
       expect(bodies.size).toBe(1)
       for (const change of [
         mocks.saveEntry,
         mocks.deleteEntry,
         mocks.updateTipLogSettings,
         mocks.acceptTipLog,
+        mocks.makeTipReportFile,
+        mocks.recordTipReportShare,
+        mocks.updateTipWorkplace,
       ]) {
         expect(change).not.toHaveBeenCalled()
       }
@@ -304,6 +321,73 @@ describe('public tip page', () => {
     it('treats the link as dead when the phone was just changed', async () => {
       mocks.acceptTipLog.mockResolvedValue({ status: 'PHONE_CHANGED' })
       expect((await call('/accept', 'POST')).status).toBe(404)
+    })
+  })
+
+  describe('reports for a salon', () => {
+    const PDF = '/reports/2027-01/pdf?workplaceId=work_1'
+
+    it('makes the version on screen, or the one of now for a download', async () => {
+      const file = { status: 'OK', pdf: Buffer.from('%PDF'), fileName: 'tip-report.pdf' }
+      mocks.makeTipReportFile.mockResolvedValue(file)
+      const answer = await call(`${PDF}&version=${SHARED.version}`)
+      expect(await answer.text()).toBe('%PDF')
+      expect(answer.headers.get('cache-control')).toBe('no-store')
+      await call(PDF)
+      expect(mocks.makeTipReportFile.mock.calls).toEqual([
+        [LOG, { period: '2027-01', ...SHARED }],
+        [LOG, { period: '2027-01', workplaceId: 'work_1' }],
+      ])
+    })
+
+    it('remembers a share and answers with the fresh page', async () => {
+      mocks.recordTipReportShare.mockResolvedValue({ status: 'RECORDED' })
+      const answer = await call('/reports/2027-01/shares?month=2027-02', 'POST', SHARED)
+      expect(await answer.json()).toEqual({ success: true, data: VIEW })
+      expect(mocks.recordTipReportShare).toHaveBeenCalledWith(LOG, { period: '2027-01', ...SHARED })
+      expect(mocks.loadTipPage).toHaveBeenCalledWith(LOG, '2027-02')
+    })
+
+    it.each([
+      ['CHANGED', 409, 'TIP_REPORT_CHANGED'],
+      // Not 404, which means on the page that the link is dead
+      ['NOT_FOUND', 400, 'TIP_REPORT_NOT_FOUND'],
+      ['SALON_NAME_MISSING', 400, 'SALON_NAME_MISSING'],
+    ])('answers %s with %i', async (status, code, error) => {
+      mocks.makeTipReportFile.mockResolvedValue({ status })
+      mocks.recordTipReportShare.mockResolvedValue({ status })
+      for (const answer of [
+        await call(PDF),
+        await call('/reports/2027-01/shares', 'POST', SHARED),
+      ]) {
+        expect(answer.status).toBe(code)
+        expect(await answer.json()).toMatchObject({ error })
+      }
+    })
+
+    it.each([{ workplaceId: 'work_1' }, { ...SHARED, total: '1.00' }, {}])(
+      'refuses to remember %j',
+      async (body) => {
+        expect((await call('/reports/2027-01/shares', 'POST', body)).status).toBe(400)
+        expect(mocks.recordTipReportShare).not.toHaveBeenCalled()
+      }
+    )
+
+    it('names a salon only when it has no name', async () => {
+      mocks.updateTipWorkplace.mockResolvedValue({ status: 'UPDATED' })
+      const path = '/workplaces/work_1/name'
+      expect((await call(path, 'PUT', { name: 'Queen Nails' })).status).toBe(200)
+      expect(mocks.updateTipWorkplace).toHaveBeenCalledWith({
+        organizationId: 'org_1',
+        tipLogId: 'log_1',
+        actor: { type: 'TECH' },
+        workplaceId: 'work_1',
+        name: 'Queen Nails',
+        onlyIfUnnamed: true,
+      })
+      mocks.updateTipWorkplace.mockResolvedValue({ status: 'REJECTED', code: 'DUPLICATE_NAME' })
+      const refused = await call(path, 'PUT', { name: 'Queen Nails' })
+      expect([refused.status, (await refused.json()).error]).toEqual([400, 'DUPLICATE_NAME'])
     })
   })
 

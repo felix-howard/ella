@@ -54,6 +54,8 @@ const longest = (language: Language): TipReply[] => [
   renderTipReply(language, 'newLink', '', longUrl),
   renderTipReply(language, 'remindDay', longName),
   renderTipReply(language, 'remindWeek', longName, 7, longUrl),
+  renderTipReply(language, 'monthSummary', longName, '2027-12-01', longMonth, `${longUrl}#r`),
+  renderTipReply(language, 'monthSummary', undefined, '2027-12-01', longMonth, `${longUrl}#r`),
   renderTipReply(language, 'edit', longUrl),
   renderTipReply(language, 'help'),
   renderTipReply(language, 'started'),
@@ -96,12 +98,24 @@ describe.each(['VI', 'EN'] as const)('%s texts', (language) => {
 })
 
 describe('wording', () => {
+  it('tells who signs up how to reply and how often we text, with a link of usual length', () => {
+    const url = `https://portal.ellatax.com/tips/${'a'.repeat(43)}`
+    expect(renderTipReply('VI', 'joined', '', url).body).toBe(
+      `So tip cua ban: ${url}\nNhac moi toi + moi thang. Tra loi mat, the: 45 30. Ngung: STOP`
+    )
+    expect(renderTipReply('EN', 'joined', '', url).body).toBe(
+      `Your tip log: ${url}\n1 text a day + 1 a month. Reply cash, card: 45 30. To stop: STOP`
+    )
+    expect(renderTipReply('VI', 'started').body).toContain('Moi thang')
+    expect(renderTipReply('EN', 'started').body).toContain('Once a month')
+  })
+
   it('invites in the name of the office, and shortens names before the link', () => {
     expect(renderTipReply('VI', 'invite', 'Ella Tax', 'Lan', 'https://x.co/tips/a').body).toBe(
-      'Ella Tax moi Lan ghi tip: https://x.co/tips/a\nNhan YES: moi toi 1 tin nhac. STOP de ngung'
+      'Ella Tax moi Lan ghi tip: https://x.co/tips/a\nNhan YES: nhac moi toi + moi thang. STOP: ngung'
     )
     expect(renderTipReply('EN', 'invite', 'Ella Tax', 'Lan', 'https://x.co/tips/a').body).toBe(
-      "Ella Tax: Lan's tip log: https://x.co/tips/a\nReply YES for 1 text each evening. STOP to end"
+      "Ella Tax: Lan's tip log: https://x.co/tips/a\nReply YES for 1 text a day + 1 a month. STOP to end"
     )
     for (const language of ['VI', 'EN'] as const) {
       const { body } = renderTipReply(language, 'invite', 'Office '.repeat(6), longName, longUrl)
@@ -122,6 +136,40 @@ describe('wording', () => {
     )
     expect(renderTipReply('EN', 'remindWeek', undefined, 1, url).body).toMatch(/^1 day is missing/)
     expect(renderTipReply('EN', 'remindWeek', 'Lan', 4, url).body).toMatch(/^Lan: 4 days are/)
+  })
+
+  it('sums up a month, with cash and card as long as there is room', () => {
+    const url = 'https://x.co/tips/a#r'
+    const january = totals('820', '610')
+    expect(renderTipReply('VI', 'monthSummary', undefined, '2027-01-01', january, url).body).toBe(
+      `Tip thang 1: mat $820, the $610, tong $1,430. Gui bao cao cho tiem: ${url}`
+    )
+    expect(renderTipReply('EN', 'monthSummary', 'Lan', '2027-01-01', january, url).body).toBe(
+      `Lan: Jan tips: cash $820, card $610, total $1,430. For your salon: ${url}`
+    )
+    for (const language of ['VI', 'EN'] as const) {
+      const month = totals('3820.55', '2610.25')
+      const normal = renderTipReply(
+        language,
+        'monthSummary',
+        undefined,
+        '2027-12-01',
+        month,
+        `${longUrl}#r`
+      )
+      expect(normal.body).toContain('$3,820.55')
+      const shared = renderTipReply(
+        language,
+        'monthSummary',
+        longName,
+        '2027-12-01',
+        longMonth,
+        longUrl
+      )
+      expect(shared.body).toMatch(new RegExp(`^${longName}: `))
+      expect(shared.body).toContain('$1,239,998.76')
+      expect(shared.body).toContain(longUrl)
+    }
   })
 
   it('confirms a saved day with the total of the month', () => {

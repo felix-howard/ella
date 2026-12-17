@@ -50,6 +50,40 @@ describe('tip page API', () => {
     })
   })
 
+  describe('reports for a salon', () => {
+    const report = { workplaceId: 'w1', period: '2027-01', version: 'v1' }
+
+    it('gets the PDF of the version on screen, without naming this page elsewhere', async () => {
+      const fetch = vi.fn().mockResolvedValue(new Response('%PDF'))
+      vi.stubGlobal('fetch', fetch)
+      expect(await (await tipApi.getReportPdf('tok', report)).text()).toBe('%PDF')
+      const [url, options] = fetch.mock.calls[0]
+      expect(url).toMatch(/\/public\/tips\/tok\/reports\/2027-01\/pdf\?workplaceId=w1&version=v1$/)
+      expect(options.referrerPolicy).toBe('no-referrer')
+    })
+
+    it('says when the numbers changed, also instead of a file', async () => {
+      answer(409, { error: 'TIP_REPORT_CHANGED' })
+      const failure = await tipApi.getReportPdf('tok', report).catch(describeFailure)
+      expect(failure).toEqual({ type: 'refused', code: 'TIP_REPORT_CHANGED' })
+    })
+
+    it('remembers a share even when the phone switches to another app', async () => {
+      const fetch = answer(200, { data: { displayName: 'Lan' } })
+      await tipApi.recordShare('tok', '2027-02', report)
+      const [url, options] = fetch.mock.calls[0]
+      expect(url).toMatch(/\/tips\/tok\/reports\/2027-01\/shares\?month=2027-02$/)
+      expect(options).toMatchObject({ method: 'POST', keepalive: true })
+      expect(JSON.parse(options.body)).toEqual({ workplaceId: 'w1', version: 'v1' })
+    })
+
+    it('links to a download with the numbers of now', () => {
+      expect(tipApi.reportDownloadUrl('tok', report)).toMatch(
+        /^https?:.*\/public\/tips\/tok\/reports\/2027-01\/pdf\?workplaceId=w1$/
+      )
+    })
+  })
+
   it('recognizes a day that was changed meanwhile, also when it is empty now', async () => {
     const failure = async (current: typeof DAY | null) => {
       answer(409, { error: 'TIP_DAY_CHANGED', details: { current } })

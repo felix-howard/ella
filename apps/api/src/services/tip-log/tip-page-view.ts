@@ -18,6 +18,18 @@ import {
   type WorkDate,
 } from './tip-dates'
 import { toSnapshot, type TipEntrySnapshot } from './tip-entry-values'
+import {
+  firstReportYear,
+  loadReportSources,
+  tipReportFileName,
+  tipReportVersion,
+} from './tip-salon-report-service'
+import {
+  buildTipReports,
+  type TipReport,
+  type TipReportPeriodKey,
+  type TipReportStatus,
+} from './tip-report-periods'
 import { missingDays, monthTotals, trackedFrom, yearTotals, type TipTotals } from './tip-totals'
 
 /** A month written YYYY-MM */
@@ -39,6 +51,23 @@ export interface TipPageEntry extends TipEntrySnapshot {
   total: string
 }
 
+/** A report for one salon, with everything it says */
+export interface TipPageReport extends MoneyTotals {
+  workplaceId: string
+  /** YYYY-MM, or YYYY for a finished year */
+  period: TipReportPeriodKey
+  isOver: boolean
+  /** Last day in it: today while the month is still running */
+  through: WorkDate
+  yearToDate: MoneyTotals
+  status: TipReportStatus
+  /** Last day it was opened to share; the salon may not have received it */
+  sharedOn: WorkDate | null
+  /** Sent back when the report is made or shared, so that it is the one on screen */
+  version: string
+  fileName: string
+}
+
 export interface TipPageView {
   displayName: string
   language: Language
@@ -58,6 +87,8 @@ export interface TipPageView {
   entries: TipPageEntry[]
   month: MoneyTotals & { month: TipMonth; missingDays: WorkDate[] }
   year: MoneyTotals & { year: number; months: (MoneyTotals & { month: number })[] }
+  /** For the salons, of this year and last year, latest first */
+  reports: TipPageReport[]
 }
 
 const monthKey = (date: WorkDate): TipMonth => date.slice(0, 7)
@@ -89,8 +120,9 @@ export async function findTipLogByToken(accessToken: string): Promise<TipLog | n
 }
 
 export type TipPageResult =
-  /** `shownRows` are the rows behind `view.entries`, for staff only */
-  { status: 'OK'; view: TipPageView; shownRows: TipEntry[] } | { status: 'INVALID_MONTH' }
+  /** `shownRows` and `reports` are what is behind `view`, for staff only */
+  | { status: 'OK'; view: TipPageView; shownRows: TipEntry[]; reports: TipReport[] }
+  | { status: 'INVALID_MONTH' }
 
 /**
  * `month` defaults to the month of the day to log now. `earliestMonth` opens older
@@ -117,7 +149,7 @@ export async function loadTipPage(
   const year = yearOf(monthStart)
   const { from, to } = monthRange(year, monthOf(monthStart))
   const isOfLog = { organizationId, tipLogId }
-  const [rows, firstEntry, workplaces, lockedYears] = await Promise.all([
+  const [rows, firstEntry, workplaces, lockedYears, reportSources] = await Promise.all([
     prisma.tipEntry.findMany({
       where: {
         ...isOfLog,
@@ -144,6 +176,7 @@ export async function loadTipPage(
       orderBy: { year: 'asc' },
       select: { year: true },
     }),
+    loadReportSources(organizationId, [tipLogId], firstReportYear(log, now)),
   ])
 
   const shownRows = rows.filter((row) => {
@@ -153,10 +186,13 @@ export async function loadTipPage(
   const trackedSince = trackedFrom(log.createdAt, firstEntry?.workDate ?? null, timezone)
   const lastFinishedDay = addDays(logDate, -1)
   const totals = yearTotals(rows, year)
+  const reports = buildTipReports(reportSources.months, reportSources.shares, { timezone, now })
+  const nameOf = (id: string) => workplaces.find((workplace) => workplace.id === id)?.name ?? null
 
   return {
     status: 'OK',
     shownRows,
+    reports,
     view: {
       displayName: log.displayName,
       language: log.language,
@@ -187,6 +223,18 @@ export async function loadTipPage(
         ...moneyStrings(totals),
         months: totals.months.map((item) => ({ month: item.month, ...moneyStrings(item) })),
       },
+      reports: reports.map((report) => ({
+        workplaceId: report.workplaceId,
+        period: report.period,
+        isOver: report.isOver,
+        through: report.through,
+        ...moneyStrings(report.totals),
+        yearToDate: moneyStrings(report.yearToDate),
+        status: report.status,
+        sharedOn: report.sharedOn,
+        version: tipReportVersion(report, log, nameOf(report.workplaceId)),
+        fileName: tipReportFileName(log.displayName, report.period),
+      })),
     },
   }
 }

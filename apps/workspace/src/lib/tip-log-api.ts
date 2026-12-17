@@ -27,6 +27,8 @@ export interface TipLogListRow {
   lastEntryDate: string | null
   month: TipTotals & { month: string; missingDays: number }
   year: TipTotals & { year: number }
+  /** Reports the tech opened to share with a salon, of this year and last year */
+  salonReports: { lastSharedMonth: string | null; openMonths: number }
 }
 
 export interface TipLogListResponse {
@@ -58,6 +60,19 @@ export interface TipStaffEntry extends TipDayValues {
   /** Written down more than two days after the work day */
   isLate: boolean
   firstLoggedAt: string
+}
+
+/** What the tech can share with one salon */
+export interface TipSalonReport extends TipTotals {
+  workplaceId: string
+  /** YYYY-MM, or YYYY for a finished year */
+  period: string
+  isOver: boolean
+  /** SHARED: the share window was opened; nobody knows whether the salon got it */
+  status: 'NOT_SHARED' | 'SHARED' | 'CHANGED'
+  /** YYYY-MM-DD */
+  sharedOn: string | null
+  fileName: string
 }
 
 export interface TipStaffLog {
@@ -97,6 +112,10 @@ export interface TipStaffLog {
   entries: TipStaffEntry[]
   month: TipTotals & { month: string; missingDays: string[] }
   year: TipTotals & { year: number; months: (TipTotals & { month: number })[] }
+  /** Of this year and last year, latest first */
+  reports: TipSalonReport[]
+  /** Open: finished months some salon was not given, or only with old numbers */
+  salonReports: { lastSharedMonth: string | null; openMonths: string[] }
 }
 
 /** What to start with for a client without a tip log */
@@ -194,6 +213,16 @@ export const tipLogApi = {
     )
     return data
   },
+
+  /** With the numbers of now */
+  reportPdf: (
+    logId: string,
+    { workplaceId, period }: Pick<TipSalonReport, 'workplaceId' | 'period'>
+  ) =>
+    request<Blob>(`/tip-logs/${id(logId)}/reports/${id(period)}/pdf`, {
+      params: { workplaceId },
+      responseType: 'blob',
+    }),
 
   enroll: (input: EnrollTipLogInput) => change<EnrollTipLogResult>('POST', '', undefined, input),
 

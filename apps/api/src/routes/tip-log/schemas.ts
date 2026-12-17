@@ -21,8 +21,10 @@ const shownDaySchema = z
   .strict()
   .nullable()
 
+const workplaceIdSchema = z.string().min(1).max(64)
+
 const dayTarget = {
-  workplaceId: z.string().min(1).max(64).optional(),
+  workplaceId: workplaceIdSchema.optional(),
   expected: shownDaySchema,
 }
 
@@ -40,6 +42,20 @@ export const saveTipDaySchema = z.union([
 ])
 
 export const deleteTipDaySchema = z.object(dayTarget).strict()
+
+const reportVersionSchema = z.string().regex(/^[0-9a-f]{64}$/)
+
+export const tipReportFileQuerySchema = z.object({
+  workplaceId: workplaceIdSchema,
+  /** Left out: the report with the numbers of now */
+  version: reportVersionSchema.optional(),
+})
+
+export const shareTipReportSchema = z
+  .object({ workplaceId: workplaceIdSchema, version: reportVersionSchema })
+  .strict()
+
+export const nameWorkplaceSchema = z.object({ name: z.string().max(500) }).strict()
 
 export const tipSettingsSchema = z
   .object({

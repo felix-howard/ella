@@ -12,6 +12,7 @@ import {
   tipApi,
   type TipDayTarget,
   type TipPageData,
+  type TipReportTarget,
   type TipSettings,
 } from '../lib/tip-api'
 import { tipPageCache } from '../lib/tip-page-cache'
@@ -90,6 +91,10 @@ export function useTipPage(token: string) {
     updateSettings: (settings: TipSettings) =>
       change((shown) => tipApi.updateSettings(token, shown, settings)),
     acceptReminders: () => change((shown) => tipApi.acceptReminders(token, shown)),
+    recordShare: (target: TipReportTarget) =>
+      change((shown) => tipApi.recordShare(token, shown, target)),
+    nameWorkplace: (workplaceId: string, name: string) =>
+      change((shown) => tipApi.nameWorkplace(token, shown, workplaceId, name)),
   }
 }
 

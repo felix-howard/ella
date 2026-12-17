@@ -29,11 +29,20 @@ import { toSnapshot } from '../../services/tip-log/tip-entry-values'
 import { acceptTipLog, updateTipLogSettings } from '../../services/tip-log/tip-log-service'
 import { findTipLogByToken, loadTipPage } from '../../services/tip-log/tip-page-view'
 import {
+  makeTipReportFile,
+  recordTipReportShare,
+} from '../../services/tip-log/tip-salon-report-service'
+import { updateTipWorkplace } from '../../services/tip-log/tip-workplace-service'
+import {
   deleteTipDaySchema,
+  nameWorkplaceSchema,
   saveTipDaySchema,
+  shareTipReportSchema,
   tipPageQuerySchema,
+  tipReportFileQuerySchema,
   tipSettingsSchema,
 } from './schemas'
+import { sendTipReportFile, sendTipReportProblem } from './send-tip-report'
 
 type TipPageEnv = { Variables: { tipLog: TipLog } }
 
@@ -234,5 +243,53 @@ tipLogPublicRoute.post('/:token/accept', validate('query', tipPageQuerySchema), 
   if (result.status !== 'UPDATED') return linkNotFound(c)
   return sendChangedPage(c, result.tipLog, c.req.valid('query').month)
 })
+
+/** One month (YYYY-MM) or finished year (YYYY) for one salon, to give to that salon */
+tipLogPublicRoute.get(
+  '/:token/reports/:period/pdf',
+  validate('query', tipReportFileQuerySchema),
+  async (c) => {
+    const period = c.req.param('period')
+    return sendTipReportFile(
+      c,
+      await makeTipReportFile(c.get('tipLog'), { period, ...c.req.valid('query') })
+    )
+  }
+)
+
+/** The tech opened a report to share it. Nothing is sent from here. */
+tipLogPublicRoute.post(
+  '/:token/reports/:period/shares',
+  validate('query', tipPageQuerySchema),
+  validate('json', shareTipReportSchema),
+  async (c) => {
+    const tipLog = c.get('tipLog')
+    const period = c.req.param('period')
+    const { status } = await recordTipReportShare(tipLog, { period, ...c.req.valid('json') })
+    if (status !== 'RECORDED') return sendTipReportProblem(c, status)
+    return sendChangedPage(c, tipLog, c.req.valid('query').month)
+  }
+)
+
+/** A report needs the name of the salon. Names that exist are changed by the office only. */
+tipLogPublicRoute.put(
+  '/:token/workplaces/:workplaceId/name',
+  validate('query', tipPageQuerySchema),
+  validate('json', nameWorkplaceSchema),
+  async (c) => {
+    const tipLog = c.get('tipLog')
+    const result = await updateTipWorkplace({
+      organizationId: tipLog.organizationId,
+      tipLogId: tipLog.id,
+      actor: TECH,
+      workplaceId: c.req.param('workplaceId'),
+      name: c.req.valid('json').name,
+      onlyIfUnnamed: true,
+    })
+    if (result.status === 'NOT_FOUND') return invalidRequest(c, 'WORKPLACE_NOT_FOUND')
+    if (result.status === 'REJECTED') return invalidRequest(c, result.code)
+    return sendChangedPage(c, tipLog, c.req.valid('query').month)
+  }
+)
 
 export { tipLogPublicRoute }

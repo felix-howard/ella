@@ -1,7 +1,7 @@
 /**
  * Tip Reminder Job
  * Every 15 minutes: hands over texts to the tip number that nobody handled yet,
- * then sends the reminders that are due.
+ * then sends the evening reminders and the texts about last month that are due.
  *
  * Reminders go to real people, so they stay off until TIP_LOG_REMINDERS_ENABLED
  * is "true". Texts that came in are answered either way.
@@ -15,7 +15,8 @@ import {
   findDueReminders,
   REMINDER_RUN_EVERY_MINUTES,
 } from '../services/tip-log/tip-reminder-selection'
-import { sendReminders } from '../services/tip-log/tip-reminder-sending'
+import { findDueSummaries, sendSummaries } from '../services/tip-log/tip-monthly-summary'
+import { sendReminders, type TipReminderRun } from '../services/tip-log/tip-reminder-sending'
 import { requestWaitingTipTexts } from '../services/tip-log/tip-sms-inbox'
 
 /** One step per group keeps each request to the API short */
@@ -30,17 +31,28 @@ export const sendTipRemindersJob = inngest.createFunction(
     const total = { waitingTexts, sent: 0, skipped: 0, failed: 0 }
     if (!config.tipLog.remindersEnabled) return total
 
-    const due = await step.run('find-due-reminders', () => findDueReminders(new Date()))
-    for (let start = 0; start < due.length; start += REMINDERS_PER_STEP) {
-      const run = await step.run(`send-reminders-from-${start}`, () =>
-        sendReminders(due.slice(start, start + REMINDERS_PER_STEP))
-      )
-      total.sent += run.sent
-      total.skipped += run.skipped
-      total.failed += run.failed
+    let found = 0
+    const sendAll = async (
+      name: string,
+      due: string[],
+      send: (tipLogIds: string[]) => Promise<TipReminderRun>
+    ) => {
+      found += due.length
+      for (let start = 0; start < due.length; start += REMINDERS_PER_STEP) {
+        const run = await step.run(`send-${name}-from-${start}`, () =>
+          send(due.slice(start, start + REMINDERS_PER_STEP))
+        )
+        total.sent += run.sent
+        total.skipped += run.skipped
+        total.failed += run.failed
+      }
     }
+    const reminders = await step.run('find-due-reminders', () => findDueReminders(new Date()))
+    await sendAll('reminders', reminders, (ids) => sendReminders(ids))
+    const summaries = await step.run('find-due-summaries', () => findDueSummaries(new Date()))
+    await sendAll('summaries', summaries, (ids) => sendSummaries(ids))
     if (total.failed > 0) {
-      console.error(`[TipLog] ${total.failed} of ${due.length} reminders could not be sent`)
+      console.error(`[TipLog] ${total.failed} of ${found} reminders could not be sent`)
     }
     return total
   }

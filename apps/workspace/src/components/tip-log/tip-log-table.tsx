@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { formatMoney, formatShortDay } from '@ella/shared/tip-log'
+import { formatMoney, formatShortDay, formatShortMonth, yearOfDate } from '@ella/shared/tip-log'
 import { cn } from '@ella/ui'
 import { formatPhone } from '../../lib/formatters'
 import type { TipLogListRow } from '../../lib/tip-log-api'
@@ -21,11 +21,12 @@ export function TipLogTable({ rows, isOutdated }: TipLogTableProps) {
     { key: 'missing', isNumber: true },
     { key: 'month', isNumber: true },
     { key: 'year', isNumber: true },
+    { key: 'reports', isNumber: false },
   ]
   return (
     <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
       <div className={cn('overflow-x-auto', isOutdated && 'opacity-60')}>
-        <table className="w-full min-w-[820px] text-sm">
+        <table className="w-full min-w-[960px] text-sm">
           <thead className="border-b border-border/50 bg-muted/40 text-xs text-muted-foreground">
             <tr>
               {headers.map(({ key, isNumber }) => (
@@ -80,6 +81,16 @@ export function TipLogTable({ rows, isOutdated }: TipLogTableProps) {
                 </td>
                 <td className="px-4 py-3 text-right font-medium tabular-nums text-foreground">
                   {formatMoney(row.year.total)}
+                </td>
+                <td className="px-4 py-3 text-foreground">
+                  {row.salonReports.lastSharedMonth
+                    ? `${formatShortMonth(row.salonReports.lastSharedMonth, i18n.language)} ${yearOfDate(row.salonReports.lastSharedMonth)}`
+                    : '–'}
+                  {row.salonReports.openMonths > 0 && (
+                    <span className="block text-xs text-amber-700 dark:text-amber-400">
+                      {t('tipLog.list.reportsOpen', { count: row.salonReports.openMonths })}
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}

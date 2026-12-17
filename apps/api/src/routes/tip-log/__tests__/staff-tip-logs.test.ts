@@ -30,6 +30,9 @@ vi.mock('../../../services/tip-log/tip-log-service', () => ({
   updateTipLogSettings: mocks.service,
 }))
 vi.mock('../../../services/tip-log/tip-invitation', () => ({ sendTipInvitation: mocks.service }))
+vi.mock('../../../services/tip-log/tip-salon-report-service', () => ({
+  makeTipReportFile: mocks.service,
+}))
 vi.mock('../../../services/tip-log/tip-sign-up', () => ({ canHaveTipLog: {} }))
 vi.mock('../../../services/tip-log/tip-sign-up-requests', () => ({
   loadTipSignUpRequests: mocks.service,
@@ -59,6 +62,7 @@ const ABOUT_ONE_LOG: [string, string, object?][] = [
   ['PUT', '/log_1/entries/2027-01-05', AMOUNTS],
   ['DELETE', '/log_1/entries/2027-01-05', DAY],
   ['GET', '/log_1/history?month=2027-01'],
+  ['GET', '/log_1/reports/2027-01/pdf?workplaceId=salon_1'],
   ['POST', '/log_1/workplaces', { name: 'Queen Nails' }],
   ['PATCH', '/log_1/workplaces/salon_1', { name: 'Queen Nails' }],
   ['PUT', '/log_1/years/2027/lock'],
@@ -110,6 +114,7 @@ describe('access to tip logs', () => {
         .replace('client_1', ':clientId')
         .replace('salon_1', ':workplaceId')
         .replace('2027-01-05', ':date')
+        .replace('2027-01', ':period')
         .replace('/2027/', '/:year/')
     )
     const all = app.routes
@@ -188,6 +193,28 @@ describe('access to tip logs', () => {
     for (const wrong of ['?limit=1000', '?page=0', '?status=GONE']) {
       expect((await call('GET', wrong)).status).toBe(400)
     }
+  })
+
+  it('gives out the report of the log that was found, with the numbers of now', async () => {
+    const log = { id: 'log_1', clientId: 'client_1' }
+    mocks.findTipLog.mockResolvedValue(log)
+    const path = '/log_1/reports/2027-01/pdf?workplaceId=salon_1'
+    mocks.service.mockResolvedValue({
+      status: 'OK',
+      pdf: Buffer.from('%PDF'),
+      fileName: 'tip-report-2027-01-lan.pdf',
+    })
+    const response = await call('GET', path)
+    expect(await response.text()).toBe('%PDF')
+    expect(response.headers.get('content-type')).toBe('application/pdf')
+    expect(response.headers.get('content-disposition')).toContain('tip-report-2027-01-lan.pdf')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(mocks.service).toHaveBeenCalledWith(log, { period: '2027-01', workplaceId: 'salon_1' })
+
+    mocks.service.mockResolvedValue({ status: 'SALON_NAME_MISSING' })
+    const refused = await call('GET', path)
+    expect([refused.status, (await refused.json()).error]).toEqual([400, 'SALON_NAME_MISSING'])
+    expect((await call('GET', '/log_1/reports/2027-01/pdf')).status).toBe(400)
   })
 
   it('refuses fields staff may not set', async () => {

@@ -31,13 +31,15 @@ import {
   updateTipLogSettings,
 } from '../../services/tip-log/tip-log-service'
 import { canHaveTipLog } from '../../services/tip-log/tip-sign-up'
+import { makeTipReportFile } from '../../services/tip-log/tip-salon-report-service'
 import { loadTipSignUpRequests } from '../../services/tip-log/tip-sign-up-requests'
 import { loadTipList } from '../../services/tip-log/tip-staff-list'
 import { loadTipHistory, loadTipStaffView } from '../../services/tip-log/tip-staff-view'
 import { timezoneForState } from '../../services/tip-log/tip-us-timezones'
 import { addTipWorkplace, updateTipWorkplace } from '../../services/tip-log/tip-workplace-service'
 import { setTipYearLock } from '../../services/tip-log/tip-year-lock'
-import { tipPageQuerySchema } from './schemas'
+import { tipPageQuerySchema, tipReportFileQuerySchema } from './schemas'
+import { sendTipReportFile } from './send-tip-report'
 import {
   addWorkplaceSchema,
   enrollTipLogSchema,
@@ -367,6 +369,20 @@ tipLogStaffRoute.get(
   async (c) => {
     const history = await loadTipHistory(c.get('tipLog'), c.req.valid('query').month)
     return history ? c.json({ success: true, data: history }) : invalidRequest(c, 'INVALID_MONTH')
+  }
+)
+
+/** The same report the tech can give to the salon. Looking at it does not count as shared. */
+tipLogStaffRoute.get(
+  '/:tipLogId/reports/:period/pdf',
+  requireTipLog,
+  validate('query', tipReportFileQuerySchema),
+  async (c) => {
+    const period = c.req.param('period')
+    return sendTipReportFile(
+      c,
+      await makeTipReportFile(c.get('tipLog'), { period, ...c.req.valid('query') })
+    )
   }
 )
 

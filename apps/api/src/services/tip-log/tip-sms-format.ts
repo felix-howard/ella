@@ -22,13 +22,16 @@ export function formatDay(date: WorkDate, today: WorkDate): string {
   return yearOf(date) === yearOf(today) ? day : `${day}/${yearOf(date)}`
 }
 
+/** "Jan" */
+export const monthInWords = (date: WorkDate) => MONTH_NAMES[monthOf(date) - 1]
+
 /** For questions about the date itself: "1/12" is January 12 for some and December 1 for others */
 export function formatDayInWords(date: WorkDate, today: WorkDate, language: Language): string {
   const day = Number(date.slice(8))
   const month = monthOf(date)
   const isThisYear = yearOf(date) === yearOf(today)
   if (language === 'EN') {
-    return `${MONTH_NAMES[month - 1]} ${day}${isThisYear ? '' : `, ${yearOf(date)}`}`
+    return `${monthInWords(date)} ${day}${isThisYear ? '' : `, ${yearOf(date)}`}`
   }
   return `${day} thang ${month}${isThisYear ? '' : ` nam ${yearOf(date)}`}`
 }

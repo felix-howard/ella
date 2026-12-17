@@ -3,7 +3,7 @@
  * segment, also with the longest names and amounts (see the tests).
  */
 import { Prisma, type Language } from '@ella/db'
-import type { WorkDate } from './tip-dates'
+import { monthOf, type WorkDate } from './tip-dates'
 import type { TipEntrySnapshot } from './tip-entry-values'
 import {
   firstThatFits,
@@ -11,6 +11,7 @@ import {
   formatDayInWords,
   formatMoney,
   formatOptions,
+  monthInWords,
   SMS_SEGMENT_LENGTH,
 } from './tip-sms-format'
 import type { UnclearReason } from './tip-text-intents'
@@ -51,6 +52,8 @@ export interface TipSmsCopy {
   remindDay(person?: string): string
   /** Once a week, after daily reminders stayed unanswered */
   remindWeek(person: string | undefined, missingDays: number, url: string): string
+  /** On the first days of a month: `month` is any day of the month before */
+  monthSummary(person: string | undefined, month: WorkDate, totals: TipTotals, url: string): string
   edit(url: string): string
   help(): string
   started(): string
@@ -142,11 +145,12 @@ const VI: TipSmsCopy = {
   link: (person, url) =>
     firstThatFits(`So tip cua ${person || 'ban'}: ${url}`, `So tip cua ban: ${url}`),
   joined(person, url) {
-    const how = 'Moi toi se nhac. Tra loi 2 so (mat, the): 45 30. Ngung: STOP'
+    const how = 'Nhac moi toi + moi thang. Tra loi mat, the: 45 30. Ngung: STOP'
     return firstThatFits(
       `So tip cua ${person || 'ban'}: ${url}\n${how}`,
       `So tip cua ban: ${url}\n${how}`,
-      `So tip: ${url}\nMoi toi se nhac. Ngung: STOP`
+      `So tip: ${url}\n${how}`,
+      `So tip: ${url}\nNhac moi toi + moi thang. Ngung: STOP`
     )
   },
   invite: (office, person, url) =>
@@ -154,7 +158,7 @@ const VI: TipSmsCopy = {
       office || 'Van phong thue',
       (name) => ` moi ${name} ghi tip: ${url}`,
       [person || 'ban', 'ban'],
-      '\nNhan YES: moi toi 1 tin nhac. STOP de ngung'
+      '\nNhan YES: nhac moi toi + moi thang. STOP: ngung'
     ),
   newLink: (person, url) =>
     firstThatFits(
@@ -165,11 +169,17 @@ const VI: TipSmsCopy = {
     `${prefix(person)}Hom nay duoc bao nhieu tip? Nhan 2 so: tien mat roi the. Vi du 45 30. Nghi thi nhan NGHI.`,
   remindWeek: (person, missing, url) =>
     `${prefix(person)}Tuan qua con thieu ${missing} ngay. Ghi bu tai: ${url}\nNgung nhan tin: STOP`,
+  monthSummary(person, month, totals, url) {
+    const { cash, card, total } = money(totals)
+    const label = `${prefix(person)}Tip thang ${monthOf(month)}:`
+    const end = `tong ${total}. Gui bao cao cho tiem: ${url}`
+    return firstThatFits(`${label} mat ${cash}, the ${card}, ${end}`, `${label} ${end}`)
+  },
   edit: (url) => `Muon sua: nhan ngay va 2 so dung, vi du 12/17 45 30, hoac mo ${url}`,
   help: () =>
     'Moi toi nhan 2 so: tien mat roi the, vi du 45 30. Nghi lam: NGHI. Xem tong: TONG. Sua: SUA. Trang cua ban: LINK. Ngung nhan tin: STOP',
   started: () =>
-    'Cam on ban. Moi toi nhan 2 so: tien mat roi the. Vi du: 45 30. Ngung nhan tin: STOP',
+    'Cam on ban. Moi toi nhan 2 so: tien mat roi the. Vi du: 45 30. Moi thang co 1 tin tong ket. Ngung nhan tin: STOP',
   stopped: () => 'Da ngung nhan tin. Nhan START de nhan lai.',
   sendAgain: (day) =>
     day
@@ -235,11 +245,12 @@ const EN: TipSmsCopy = {
       `Your tip log: ${url}`
     ),
   joined(person, url) {
-    const how = 'We text you each evening. Reply cash, card: 45 30. To stop: STOP'
+    const how = '1 text a day + 1 a month. Reply cash, card: 45 30. To stop: STOP'
     return firstThatFits(
-      `Tip log of ${person || 'you'}: ${url}\n${how}`,
+      `${person ? `Tip log of ${person}` : 'Your tip log'}: ${url}\n${how}`,
       `Your tip log: ${url}\n${how}`,
-      `Tip log: ${url}\nWe text you each evening. To stop: STOP`
+      `Tip log: ${url}\n${how}`,
+      `Tip log: ${url}\n1 text a day + 1 a month. To stop: STOP`
     )
   },
   invite: (office, person, url) =>
@@ -247,7 +258,7 @@ const EN: TipSmsCopy = {
       office || 'Your tax office',
       (name) => `: ${name} tip log: ${url}`,
       [person ? `${person}'s` : 'your', 'your'],
-      '\nReply YES for 1 text each evening. STOP to end'
+      '\nReply YES for 1 text a day + 1 a month. STOP to end'
     ),
   newLink: (person, url) =>
     firstThatFits(
@@ -258,12 +269,18 @@ const EN: TipSmsCopy = {
     `${prefix(person)}How much in tips today? Text 2 numbers: cash then card. Example: 45 30. Day off: text OFF.`,
   remindWeek: (person, missing, url) =>
     `${prefix(person)}${missing} ${missing === 1 ? 'day is' : 'days are'} missing in the past week. Fill in: ${url}\nTo stop: STOP`,
+  monthSummary(person, month, totals, url) {
+    const { cash, card, total } = money(totals)
+    const label = `${prefix(person)}${monthInWords(month)} tips:`
+    const end = `total ${total}. For your salon: ${url}`
+    return firstThatFits(`${label} cash ${cash}, card ${card}, ${end}`, `${label} ${end}`)
+  },
   edit: (url) =>
     `To fix a day, text the date and 2 correct numbers, like 12/17 45 30, or open ${url}`,
   help: () =>
     'Each evening text 2 numbers: cash then card, like 45 30. Day off: OFF. Totals: TOTAL. Fix: EDIT. Your page: LINK. To stop texts: STOP',
   started: () =>
-    'Thank you. Each evening text 2 numbers: cash then card. Example: 45 30. To stop texts: STOP',
+    'Thank you. Each evening text 2 numbers: cash then card. Example: 45 30. Once a month you get your totals. To stop texts: STOP',
   stopped: () => 'You will get no more texts. Reply START to get them again.',
   sendAgain: (day) =>
     day

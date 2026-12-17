@@ -811,6 +811,7 @@ model Organization {
   tipSmsMessages                       TipSmsMessage[]
   tipSmsSessions                       TipSmsSession[]
   tipPhoneOptOuts                      TipPhoneOptOut[]
+  tipSalonReports                      TipSalonReport[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2544,6 +2545,11 @@ enum TipReminderKind {
   MONTHLY
 }
 
+enum TipReportPeriod {
+  MONTH
+  YEAR
+}
+
 model TipLog {
   id              String       @id @default(cuid())
   organizationId  String
@@ -2568,6 +2574,7 @@ model TipLog {
   smsMessages TipSmsMessage[]
   reminders   TipReminder[]
   years       TipYear[]
+  reports     TipSalonReport[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2590,6 +2597,7 @@ model TipWorkplace {
   updatedAt DateTime @updatedAt
 
   entries TipEntry[]
+  reports TipSalonReport[]
 
   @@unique([id, tipLogId])
   @@index([tipLogId])
@@ -2731,4 +2739,28 @@ model TipYear {
 
   @@unique([tipLogId, year])
   @@index([lockedById])
+}
+
+/// Append-only: a report the tech opened to share with a salon, with the numbers it
+/// showed. Sharing again adds a row. Nobody knows whether the salon received it.
+model TipSalonReport {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tipLogId       String
+  tipLog         TipLog          @relation(fields: [tipLogId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  workplaceId    String
+  // NoAction: a workplace with shared reports cannot be deleted on its own
+  workplace      TipWorkplace    @relation(fields: [workplaceId, tipLogId], references: [id, tipLogId], onDelete: NoAction)
+  period         TipReportPeriod
+  year           Int
+  month          Int? // 1-12, null for a whole year
+  cashAmount     Decimal         @db.Decimal(12, 2)
+  cardAmount     Decimal         @db.Decimal(12, 2)
+  entriesHash    String // Of the days behind the numbers, to notice later changes
+  sharedAt       DateTime        @default(now())
+
+  @@index([tipLogId, year, sharedAt])
+  @@index([workplaceId])
+  @@index([organizationId])
 }

@@ -7,6 +7,7 @@ import { TipHistoryCard } from './tip-history-card'
 import { TipLogOverviewCard } from './tip-log-overview-card'
 import { TipLogSetupForm } from './tip-log-setup-form'
 import { TipMonthCard } from './tip-month-card'
+import { TipReportsCard } from './tip-reports-card'
 import { TipWorkplacesCard } from './tip-workplaces-card'
 import { TipYearCard } from './tip-year-card'
 import { useTipLog, useTipLogChanges } from './use-tip-log'
@@ -82,6 +83,7 @@ function TipLogDetails({ tipLog, isLoadingMonth, onMonthChange, store }: TipLogD
         </div>
         <div className="min-w-0 space-y-4">
           <TipYearCard tipLog={tipLog} changes={changes} onMonthChange={onMonthChange} />
+          <TipReportsCard tipLog={tipLog} />
           <TipWorkplacesCard tipLog={tipLog} changes={changes} />
         </div>
       </div>

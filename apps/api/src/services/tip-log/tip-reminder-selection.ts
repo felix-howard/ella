@@ -25,7 +25,7 @@ const END_MINUTE = 21 * 60
 export const REMINDER_RUN_EVERY_MINUTES = 15
 /** A run that comes later than this skips the day */
 const SEND_WITHIN_MINUTES = 60
-const FACTS_PER_QUERY = 1000
+export const FACTS_PER_QUERY = 1000
 
 export interface TipReminderFacts {
   /** Latest day with tips or a day off */
@@ -61,12 +61,21 @@ export function reminderDate(
   { timezone, reminderTime }: Pick<TipLog, 'timezone' | 'reminderTime'>,
   now: Date
 ): WorkDate | null {
+  const [hour, minute] = reminderTime.split(':').map(Number)
+  const chosen = hour * 60 + minute
+  return dateWhenDue(
+    timezone,
+    Math.max(FIRST_MINUTE, Math.min(chosen, END_MINUTE - REMINDER_RUN_EVERY_MINUTES)),
+    now
+  )
+}
+
+/** Today for the tech in the hour after `dueMinute` of the day, otherwise null */
+export function dateWhenDue(timezone: string, dueMinute: number, now: Date): WorkDate | null {
   const { date, hour, minute } = localDateTime(now, timezone)
-  const [chosenHour, chosenMinute] = reminderTime.split(':').map(Number)
-  const chosen = chosenHour * 60 + chosenMinute
-  const due = Math.max(FIRST_MINUTE, Math.min(chosen, END_MINUTE - REMINDER_RUN_EVERY_MINUTES))
   const current = hour * 60 + minute
-  const isDue = current >= due && current < due + SEND_WITHIN_MINUTES && current < END_MINUTE
+  const isDue =
+    current >= dueMinute && current < dueMinute + SEND_WITHIN_MINUTES && current < END_MINUTE
   return isDue ? date : null
 }
 
@@ -177,13 +186,21 @@ export async function loadReminderFacts(
   )
 }
 
-/**
- * Tip logs of all organizations that are due for a reminder. Only a first choice:
- * each one is checked again, under a lock, right before its text is stored.
- */
-export async function findDueReminders(now: Date): Promise<string[]> {
-  const logs = await prisma.tipLog.findMany({
-    // The same as `reminderState` being ON, plus an office that can send
+const reminderLogFields = {
+  id: true,
+  timezone: true,
+  reminderTime: true,
+  optedOutAt: true,
+  consentAt: true,
+  status: true,
+  reminderEnabled: true,
+} satisfies Prisma.TipLogSelect
+
+/** Everybody who gets automatic texts: `reminderState` is ON and the office can send */
+export function loadReminderLogs(): Promise<
+  Prisma.TipLogGetPayload<{ select: typeof reminderLogFields }>[]
+> {
+  return prisma.tipLog.findMany({
     where: {
       optedOutAt: null,
       consentAt: { not: null },
@@ -191,17 +208,17 @@ export async function findDueReminders(now: Date): Promise<string[]> {
       reminderEnabled: true,
       organization: { isActive: true, tipPhoneNumber: { not: null } },
     },
-    select: {
-      id: true,
-      timezone: true,
-      reminderTime: true,
-      optedOutAt: true,
-      consentAt: true,
-      status: true,
-      reminderEnabled: true,
-    },
+    select: reminderLogFields,
     orderBy: { id: 'asc' },
   })
+}
+
+/**
+ * Tip logs of all organizations that are due for a reminder. Only a first choice:
+ * each one is checked again, under a lock, right before its text is stored.
+ */
+export async function findDueReminders(now: Date): Promise<string[]> {
+  const logs = await loadReminderLogs()
   const atThisTime = logs.filter((log) => reminderDate(log, now))
   const due: string[] = []
   for (let start = 0; start < atThisTime.length; start += FACTS_PER_QUERY) {

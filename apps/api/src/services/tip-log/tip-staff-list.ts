@@ -3,7 +3,7 @@
  * of each tech, so the logs are read once in a light form and sorted out here;
  * only the shown page gets totals. The number of queries never grows with the list.
  */
-import { Prisma } from '@ella/db'
+import type { Prisma } from '@ella/db'
 import { maskPhone } from '../../lib/phone-privacy'
 import { prisma } from '../../lib/db'
 import {
@@ -23,8 +23,10 @@ import {
   type TipReminderState,
 } from './tip-page-view'
 import { toPlainName } from './tip-sms-format'
+import { buildTipReports, summarizeTipReports, sumTipMonths } from './tip-report-periods'
+import { firstReportYear, loadReportSources } from './tip-salon-report-service'
 import { TIP_STAFF_STATUSES, tipStaffStatus, type TipStaffStatus } from './tip-staff-status'
-import { missingDays, sumTips, trackedFrom } from './tip-totals'
+import { missingDays, trackedFrom } from './tip-totals'
 
 const MIN_PHONE_SEARCH_DIGITS = 3
 const MAX_SEARCH_LENGTH = 120
@@ -40,6 +42,8 @@ export interface TipListRow {
   /** The month and year it is now for the tech */
   month: MoneyTotals & { month: string; missingDays: number }
   year: MoneyTotals & { year: number }
+  /** `openMonths`: finished months that some salon has not been given with the numbers of now */
+  salonReports: { lastSharedMonth: string | null; openMonths: number }
 }
 
 export interface TipList {
@@ -146,7 +150,7 @@ export async function loadTipList(input: TipListInput): Promise<TipList> {
       const { from } = monthRange(yearOf(today), monthOf(today))
       return { ...item, today, monthStart: from }
     })
-  const details = await loadPageDetails(organizationId, shown)
+  const details = await loadPageDetails(organizationId, shown, now)
 
   return {
     total: chosen.length,
@@ -155,7 +159,18 @@ export async function loadTipList(input: TipListInput): Promise<TipList> {
       const trackedSince = trackedFrom(log.createdAt, firstEntry, log.timezone)
       const month = today.slice(0, 7)
       const year = String(yearOf(today))
-      const sums = details.sums.filter((sum) => sum.tipLogId === log.id)
+      const isOfLog = (item: { tipLogId: string }) => item.tipLogId === log.id
+      const months = details.months.filter(isOfLog)
+      const reportYear = firstReportYear(log, now)
+      // Around New Year the page is read from the earliest year any of its techs is in
+      const isInReports = (period: string) => Number(period.slice(0, 4)) >= reportYear
+      const { lastSharedMonth, openMonths } = summarizeTipReports(
+        buildTipReports(
+          months.filter((item) => isInReports(item.month)),
+          details.shares.filter((share) => isOfLog(share) && isInReports(share.period)),
+          { timezone: log.timezone, now }
+        )
+      )
       return {
         id: log.id,
         clientId: log.clientId,
@@ -166,58 +181,44 @@ export async function loadTipList(input: TipListInput): Promise<TipList> {
         lastEntryDate,
         month: {
           month,
-          ...moneyStrings(sumTips(sums.filter((sum) => sum.month === month))),
+          ...moneyStrings(sumTipMonths(months.filter((item) => item.month === month))),
           missingDays: missingDays(
-            details.loggedDays.filter((day) => day.tipLogId === log.id),
+            details.loggedDays.filter(isOfLog),
             trackedSince > monthStart ? trackedSince : monthStart,
             addDays(today, -1)
           ).length,
         },
         year: {
           year: yearOf(today),
-          ...moneyStrings(sumTips(sums.filter((sum) => sum.month.startsWith(year)))),
+          ...moneyStrings(sumTipMonths(months.filter((item) => item.month.startsWith(year)))),
         },
+        salonReports: { lastSharedMonth, openMonths: openMonths.length },
       }
     }),
   }
 }
 
-interface MonthSum {
-  tipLogId: string
-  /** YYYY-MM */
-  month: string
-  cashAmount: Prisma.Decimal
-  cardAmount: Prisma.Decimal
-}
-
-/** One query for all totals and one for all logged days of the shown page */
+/** Totals and reports of the shown page in two queries, its logged days in a third */
 async function loadPageDetails(
   organizationId: string,
-  shown: { log: { id: string }; today: WorkDate; monthStart: WorkDate }[]
-): Promise<{ sums: MonthSum[]; loggedDays: { tipLogId: string; workDate: Date }[] }> {
-  if (shown.length === 0) return { sums: [], loggedDays: [] }
+  shown: { log: { id: string; timezone: string }; monthStart: WorkDate }[],
+  now: Date
+) {
+  if (shown.length === 0) return { months: [], shares: [], loggedDays: [] }
   const ids = shown.map(({ log }) => log.id)
   // Around midnight techs in different zones can be in different months and years
-  const earliest = (dates: WorkDate[]) => dates.reduce((a, b) => (a < b ? a : b))
-  const firstYear = yearOf(earliest(shown.map(({ today }) => today)))
-  const [sums, loggedDays] = await Promise.all([
-    prisma.$queryRaw<MonthSum[]>`
-      SELECT "tipLogId", to_char("workDate", 'YYYY-MM') AS "month",
-        SUM("cashAmount") AS "cashAmount", SUM("cardAmount") AS "cardAmount"
-      FROM "TipEntry"
-      WHERE "organizationId" = ${organizationId}
-        AND "tipLogId" IN (${Prisma.join(ids)})
-        AND "workDate" >= ${`${firstYear}-01-01`}::date
-      GROUP BY 1, 2
-    `,
+  const firstYear = Math.min(...shown.map(({ log }) => firstReportYear(log, now)))
+  const firstMonthStart = shown.map(({ monthStart }) => monthStart).sort()[0]
+  const [sources, loggedDays] = await Promise.all([
+    loadReportSources(organizationId, ids, firstYear),
     prisma.tipEntry.findMany({
       where: {
         organizationId,
         tipLogId: { in: ids },
-        workDate: { gte: workDateToDb(earliest(shown.map(({ monthStart }) => monthStart))) },
+        workDate: { gte: workDateToDb(firstMonthStart) },
       },
       select: { tipLogId: true, workDate: true },
     }),
   ])
-  return { sums, loggedDays }
+  return { ...sources, loggedDays }
 }

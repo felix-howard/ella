@@ -7,6 +7,7 @@ vi.mock('../../../lib/db', () => ({
     organization: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
+      count: vi.fn(),
       update: vi.fn(),
     },
   },
@@ -102,6 +103,7 @@ describe('org settings activity logging', () => {
       firmWebsite: null,
     } as never)
     vi.mocked(prisma.organization.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.organization.count).mockResolvedValue(0)
     vi.mocked(prisma.organization.update).mockResolvedValue({
       name: 'Firm',
       smsLanguage: 'EN',
@@ -375,5 +377,57 @@ describe('org settings activity logging', () => {
 
     expect(res.status).toBe(409)
     expect(await res.json()).toEqual({ error: 'FIRM_PHONE_TAKEN' })
+  })
+
+  describe('tip phone number', () => {
+    const save = (tipPhoneNumber: string | null, role?: 'MANAGER' | 'STAFF') =>
+      createApp(role).request('/org-settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipPhoneNumber }),
+      })
+
+    it.each([
+      ['(878) 678-9996', '+18786789996'],
+      ['  ', null],
+      [null, null],
+    ])('saves %j as %j', async (typed, saved) => {
+      expect((await save(typed)).status).toBe(200)
+      expect(prisma.organization.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ tipPhoneNumber: saved }) })
+      )
+      expect(JSON.stringify(vi.mocked(logStaffActivity).mock.calls)).not.toContain('6789996')
+    })
+
+    it('can be changed by administrators only', async () => {
+      expect((await save('(878) 678-9996', 'MANAGER')).status).toBe(403)
+      expect((await save('(878) 678-9996', 'STAFF')).status).toBe(403)
+      expect(prisma.organization.update).not.toHaveBeenCalled()
+    })
+
+    it('refuses numbers on which tip texts cannot work', async () => {
+      const problem = async (phone: string) => {
+        const response = await save(phone)
+        return [response.status, ((await response.json()) as { error: string }).error]
+      }
+      expect(await problem('12345')).toEqual([400, 'INVALID_TIP_PHONE'])
+      expect(await problem('+447911123456')).toEqual([400, 'INVALID_TIP_PHONE'])
+      // The number all client texts go out from
+      expect(await problem('(555) 000-1111')).toEqual([400, 'TIP_PHONE_IS_OFFICE_NUMBER'])
+      vi.mocked(prisma.organization.count).mockResolvedValueOnce(1)
+      expect(await problem('(878) 678-9996')).toEqual([400, 'TIP_PHONE_IS_OFFICE_NUMBER'])
+      vi.mocked(prisma.organization.findFirst).mockResolvedValueOnce({ id: 'org_2' } as never)
+      expect(await problem('(878) 678-9996')).toEqual([409, 'TIP_PHONE_TAKEN'])
+      expect(prisma.organization.update).not.toHaveBeenCalled()
+
+      vi.mocked(prisma.organization.update).mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: ['tipPhoneNumber'] },
+        })
+      )
+      expect(await problem('(878) 678-9996')).toEqual([409, 'TIP_PHONE_TAKEN'])
+    })
   })
 })

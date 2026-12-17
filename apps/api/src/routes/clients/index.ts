@@ -247,7 +247,7 @@ clientsRoute.get('/intake-questions', async (c) => {
 // GET /clients - List all clients with pagination, computed status, and action counts
 // Optimized: Uses Prisma _count for aggregation instead of fetching all records
 clientsRoute.get('/', zValidator('query', listClientsQuerySchema), async (c) => {
-  const { page, limit, search, managedById, attention, tag, clientType } = c.req.valid('query')
+  const { page, limit, search, managedById, attention, tag, clientType, phone } = c.req.valid('query')
   const { skip, page: safePage, limit: safeLimit } = getPaginationParams(page, limit)
 
   // Build where clause with org + assignment scope
@@ -303,6 +303,11 @@ clientsRoute.get('/', zValidator('query', listClientsQuerySchema), async (c) => 
   // Filter by client type (entity separation)
   if (clientType) {
     where.clientType = clientType
+  }
+
+  // Narrows the search, which also returns group members with another phone
+  if (phone) {
+    where.phone = { endsWith: phone }
   }
 
   const orderBy = { createdAt: 'desc' as const }

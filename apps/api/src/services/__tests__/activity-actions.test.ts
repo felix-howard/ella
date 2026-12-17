@@ -40,6 +40,13 @@ describe('Activity Actions', () => {
     expect(ACTIVITY_TARGET_TYPES.COMPANY_VAULT_CREDENTIAL).toBe('COMPANY_VAULT_CREDENTIAL')
   })
 
+  it('categorizes tip log actions and target type', () => {
+    for (const action of Object.values(ACTIVITY_ACTIONS.TIP_LOG)) {
+      expect(categoryForAction(action)).toBe(ACTIVITY_CATEGORIES.TIP_LOG)
+    }
+    expect(ACTIVITY_TARGET_TYPES.TIP_LOG).toBe('TIP_LOG')
+  })
+
   it('keeps retired service-log activity readable', () => {
     expect(categoryForAction(ACTIVITY_ACTIONS.CLIENT.SERVICE_LOG_CREATED)).toBe(
       ACTIVITY_CATEGORIES.CLIENT

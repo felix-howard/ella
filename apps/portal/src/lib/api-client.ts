@@ -5,7 +5,7 @@
  */
 import i18n from './i18n'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
 
 export class ApiError extends Error {
   constructor(
@@ -93,9 +93,26 @@ function getErrorDocumentLabel(data: unknown): string | undefined {
   return undefined
 }
 
+function getErrorDetails(data: unknown): unknown {
+  return data && typeof data === 'object' && 'details' in data ? data.details : undefined
+}
+
 // Exported for sibling API modules (e.g. payment-api.ts) so they share the
 // same error mapping without growing this file further.
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return requestAs(path, options, (response) => response.json() as Promise<T>)
+}
+
+/** Same errors as `request`, for answers that are a file */
+export function requestBlob(path: string, options: RequestInit = {}): Promise<Blob> {
+  return requestAs(path, options, (response) => response.blob())
+}
+
+async function requestAs<T>(
+  path: string,
+  options: RequestInit,
+  read: (response: Response) => Promise<T>
+): Promise<T> {
   const url = `${API_BASE_URL}${path}`
 
   try {
@@ -113,9 +130,8 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       throw new ApiError(429, errInfo.code, getApiErrorMessage(errInfo.code, 429))
     }
 
-    const data = await response.json()
-
     if (!response.ok) {
+      const data = await response.json()
       // Check for known error status codes
       const errInfo = ERROR_CODES[response.status]
       if (errInfo) {
@@ -130,11 +146,12 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
         response.status,
         code,
         getApiErrorMessage(code, response.status),
-        getErrorDocumentLabel(data)
+        getErrorDocumentLabel(data),
+        getErrorDetails(data)
       )
     }
 
-    return data as T
+    return await read(response)
   } catch (error) {
     if (error instanceof ApiError) throw error
     throw new ApiError(0, 'NETWORK_ERROR', getApiErrorMessage('NETWORK_ERROR', 0))

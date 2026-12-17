@@ -63,7 +63,12 @@ const updateOrgSettingsSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** Number the techs text their tips to */
+  tipPhoneNumber: z.string().max(30).nullable().optional(),
 })
+
+/** Incoming tip texts are matched on this exact form */
+const US_PHONE_PATTERN = /^\+1\d{10}$/
 
 // GET /org-settings - Get org settings
 orgSettingsRoute.get('/', async (c) => {
@@ -95,6 +100,7 @@ orgSettingsRoute.get('/', async (c) => {
       firmPhone: true,
       firmEmail: true,
       firmWebsite: true,
+      tipPhoneNumber: true,
     },
   })
 
@@ -124,6 +130,7 @@ orgSettingsRoute.get('/', async (c) => {
     twilioInboundNumber: getEffectiveFirmPhone(org.firmPhone),
     firmEmail: org.firmEmail,
     firmWebsite: org.firmWebsite,
+    tipPhoneNumber: org.tipPhoneNumber,
   })
 })
 
@@ -271,11 +278,19 @@ orgSettingsRoute.patch(
       ...(data.firmPhone !== undefined
         ? { firmPhone: data.firmPhone?.trim() ? formatPhoneToE164(data.firmPhone) : null }
         : {}),
+      ...(data.tipPhoneNumber !== undefined
+        ? {
+            tipPhoneNumber: data.tipPhoneNumber?.trim()
+              ? formatPhoneToE164(data.tipPhoneNumber)
+              : null,
+          }
+        : {}),
     } satisfies Partial<{
       registrationHeaderMode: RegistrationHeaderMode
       registrationTitle: string | null
       registrationSubtitle: string | null
       firmPhone: string | null
+      tipPhoneNumber: string | null
     }> & Record<string, unknown>
 
     // Validate slug uniqueness if provided
@@ -312,6 +327,27 @@ orgSettingsRoute.patch(
       }
     }
 
+    const { tipPhoneNumber } = updateData
+    if (tipPhoneNumber) {
+      if (!US_PHONE_PATTERN.test(tipPhoneNumber)) {
+        return c.json({ error: 'INVALID_TIP_PHONE' }, 400)
+      }
+      // STOP blocks a whole number: on the office number it would end the client chat
+      const isOfficeNumber =
+        tipPhoneNumber === config.twilio.phoneNumber ||
+        (await prisma.organization.count({ where: { firmPhone: tipPhoneNumber } })) > 0
+      if (isOfficeNumber) {
+        return c.json({ error: 'TIP_PHONE_IS_OFFICE_NUMBER' }, 400)
+      }
+      const isTaken = await prisma.organization.findFirst({
+        where: { tipPhoneNumber, id: { not: user.organizationId } },
+        select: { id: true },
+      })
+      if (isTaken) {
+        return c.json({ error: 'TIP_PHONE_TAKEN' }, 409)
+      }
+    }
+
     let updated
     try {
       updated = await prisma.organization.update({
@@ -339,6 +375,7 @@ orgSettingsRoute.patch(
           firmPhone: true,
           firmEmail: true,
           firmWebsite: true,
+          tipPhoneNumber: true,
         },
       })
     } catch (error) {
@@ -347,6 +384,9 @@ orgSettingsRoute.patch(
         const targetText = Array.isArray(target) ? target.join(',') : String(target ?? '')
         if (targetText.includes('firmPhone') || targetText.includes('Organization_active_firmPhone_key')) {
           return c.json({ error: 'FIRM_PHONE_TAKEN' }, 409)
+        }
+        if (targetText.includes('tipPhoneNumber')) {
+          return c.json({ error: 'TIP_PHONE_TAKEN' }, 409)
         }
         return c.json({ error: 'SLUG_TAKEN' }, 409)
       }
@@ -405,6 +445,7 @@ orgSettingsRoute.patch(
       twilioInboundNumber: getEffectiveFirmPhone(updated.firmPhone),
       firmEmail: updated.firmEmail,
       firmWebsite: updated.firmWebsite,
+      tipPhoneNumber: updated.tipPhoneNumber,
     })
   }
 )

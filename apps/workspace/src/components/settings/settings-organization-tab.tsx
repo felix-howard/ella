@@ -4,6 +4,7 @@ import { FirmInfoCard } from './firm-info-card'
 import { MissedCallTextBackCard } from './settings-general-tab'
 import { SettingsFormLinksTab } from './settings-form-links-tab'
 import { SettingsScopeHeader } from './settings-scope-header'
+import { TipPhoneCard } from './tip-phone-card'
 import { useOrgRole } from '../../hooks/use-org-role'
 import { GoogleDriveIntegrationCard } from './google-drive-integration-card'
 
@@ -29,6 +30,7 @@ export function SettingsOrganizationTab() {
       <CalculatorPaymentAfterSignatureCard />
       <SettingsFormLinksTab />
       <MissedCallTextBackCard />
+      <TipPhoneCard />
     </div>
   )
 }

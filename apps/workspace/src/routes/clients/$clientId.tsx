@@ -16,6 +16,7 @@ import {
   Calendar,
   FileSignature,
   FileText,
+  HandCoins,
   MessageSquare,
   User,
   Users,
@@ -47,6 +48,7 @@ import { TieredChecklist, AddChecklistItemModal } from '../../components/cases'
 import { SharedDocsTab } from '../../components/shared-docs'
 import { ScheduleCTab } from '../../components/cases/tabs/schedule-c-tab'
 import { ScheduleETab } from '../../components/cases/tabs/schedule-e-tab'
+const TipLogTab = lazy(() => import('../../components/tip-log/tip-log-tab').then(m => ({ default: m.TipLogTab })))
 const Form1099NECTab = lazy(() => import('../../components/cases/tabs/form-1099-nec-tab').then(m => ({ default: m.Form1099NECTab })))
 import {
   ManualClassificationModal,
@@ -745,6 +747,7 @@ function ClientDetailPage() {
     contractors: { id: 'contractors', label: 'Contractors', icon: UserCircle },
     agreements: { id: 'agreements', label: t('clientDetail.tabAgreements'), icon: FileSignature },
     payments: { id: 'payments', label: t('clientDetail.tabPayments'), icon: CreditCard },
+    tips: { id: 'tips', label: t('clientDetail.tabTips'), icon: HandCoins },
   }
   const tabs = getAvailableTabIds(client, { canManagePayments, canManageAgreements })
     .map((tabId) => tabDefinitions[tabId])
@@ -1219,6 +1222,15 @@ function ClientDetailPage() {
         <ErrorBoundary fallback={<div className="p-6 text-center text-muted-foreground">Failed to load Contractors tab</div>}>
           <Suspense fallback={<div className="p-6 flex justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>}>
             <Form1099NECTab clientId={clientId} clientName={client.name} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {/* Tips Tab - tip log of an individual (lazy loaded). The key reloads it when name or phone are edited above. */}
+      {activeTab === 'tips' && !isBusiness && (
+        <ErrorBoundary fallback={<div className="p-6 text-center text-muted-foreground">{t('tipLog.loadFailed')}</div>}>
+          <Suspense fallback={<div className="p-6 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>}>
+            <TipLogTab key={`${clientId}|${client.name}|${client.phone}`} clientId={clientId} />
           </Suspense>
         </ErrorBoundary>
       )}

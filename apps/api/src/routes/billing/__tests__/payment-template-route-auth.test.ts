@@ -58,6 +58,7 @@ vi.mock('../../../middleware/auth', () => ({
 
 vi.mock('../../../middleware/rate-limiter', () => ({
   strictRateLimit: async (_c: Context, next: Next) => next(),
+  pricingQuoteDraftWriteRateLimit: async (_c: Context, next: Next) => next(),
 }))
 
 vi.mock('../../../services/stripe', () => ({

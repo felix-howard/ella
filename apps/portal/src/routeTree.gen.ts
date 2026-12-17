@@ -16,6 +16,7 @@ import { Route as RentalTokenRouteImport } from './routes/rental/$token'
 import { Route as ExpenseTokenRouteImport } from './routes/expense/$token'
 import { Route as UploadTokenIndexRouteImport } from './routes/upload/$token/index'
 import { Route as UTokenIndexRouteImport } from './routes/u/$token/index'
+import { Route as TipsTokenIndexRouteImport } from './routes/tips/$token/index'
 import { Route as RentalTokenIndexRouteImport } from './routes/rental/$token/index'
 import { Route as RegisterOrgSlugIndexRouteImport } from './routes/register/$orgSlug/index'
 import { Route as QuotePayTokenIndexRouteImport } from './routes/quote/$payToken/index'
@@ -65,6 +66,11 @@ const UTokenIndexRoute = UTokenIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => UTokenRoute,
+} as any)
+const TipsTokenIndexRoute = TipsTokenIndexRouteImport.update({
+  id: '/tips/$token/',
+  path: '/tips/$token/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const RentalTokenIndexRoute = RentalTokenIndexRouteImport.update({
   id: '/',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/quote/$payToken': typeof QuotePayTokenIndexRoute
   '/register/$orgSlug': typeof RegisterOrgSlugIndexRoute
   '/rental/$token/': typeof RentalTokenIndexRoute
+  '/tips/$token': typeof TipsTokenIndexRoute
   '/u/$token/': typeof UTokenIndexRoute
   '/upload/$token/': typeof UploadTokenIndexRoute
   '/form/$orgSlug/$staffSlug': typeof FormOrgSlugStaffSlugIndexRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/quote/$payToken': typeof QuotePayTokenIndexRoute
   '/register/$orgSlug': typeof RegisterOrgSlugIndexRoute
   '/rental/$token': typeof RentalTokenIndexRoute
+  '/tips/$token': typeof TipsTokenIndexRoute
   '/u/$token': typeof UTokenIndexRoute
   '/upload/$token': typeof UploadTokenIndexRoute
   '/form/$orgSlug/$staffSlug': typeof FormOrgSlugStaffSlugIndexRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/quote/$payToken/': typeof QuotePayTokenIndexRoute
   '/register/$orgSlug/': typeof RegisterOrgSlugIndexRoute
   '/rental/$token/': typeof RentalTokenIndexRoute
+  '/tips/$token/': typeof TipsTokenIndexRoute
   '/u/$token/': typeof UTokenIndexRoute
   '/upload/$token/': typeof UploadTokenIndexRoute
   '/form/$orgSlug/$staffSlug/': typeof FormOrgSlugStaffSlugIndexRoute
@@ -224,6 +233,7 @@ export interface FileRouteTypes {
     | '/quote/$payToken'
     | '/register/$orgSlug'
     | '/rental/$token/'
+    | '/tips/$token'
     | '/u/$token/'
     | '/upload/$token/'
     | '/form/$orgSlug/$staffSlug'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/quote/$payToken'
     | '/register/$orgSlug'
     | '/rental/$token'
+    | '/tips/$token'
     | '/u/$token'
     | '/upload/$token'
     | '/form/$orgSlug/$staffSlug'
@@ -266,6 +277,7 @@ export interface FileRouteTypes {
     | '/quote/$payToken/'
     | '/register/$orgSlug/'
     | '/rental/$token/'
+    | '/tips/$token/'
     | '/u/$token/'
     | '/upload/$token/'
     | '/form/$orgSlug/$staffSlug/'
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   PayPayTokenIndexRoute: typeof PayPayTokenIndexRoute
   QuotePayTokenIndexRoute: typeof QuotePayTokenIndexRoute
   RegisterOrgSlugIndexRoute: typeof RegisterOrgSlugIndexRoute
+  TipsTokenIndexRoute: typeof TipsTokenIndexRoute
   FormOrgSlugStaffSlugIndexRoute: typeof FormOrgSlugStaffSlugIndexRoute
   RegisterOrgSlugEventSlugIndexRoute: typeof RegisterOrgSlugEventSlugIndexRoute
 }
@@ -342,6 +355,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/u/$token/'
       preLoaderRoute: typeof UTokenIndexRouteImport
       parentRoute: typeof UTokenRoute
+    }
+    '/tips/$token/': {
+      id: '/tips/$token/'
+      path: '/tips/$token'
+      fullPath: '/tips/$token'
+      preLoaderRoute: typeof TipsTokenIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/rental/$token/': {
       id: '/rental/$token/'
@@ -509,6 +529,7 @@ const rootRouteChildren: RootRouteChildren = {
   PayPayTokenIndexRoute: PayPayTokenIndexRoute,
   QuotePayTokenIndexRoute: QuotePayTokenIndexRoute,
   RegisterOrgSlugIndexRoute: RegisterOrgSlugIndexRoute,
+  TipsTokenIndexRoute: TipsTokenIndexRoute,
   FormOrgSlugStaffSlugIndexRoute: FormOrgSlugStaffSlugIndexRoute,
   RegisterOrgSlugEventSlugIndexRoute: RegisterOrgSlugEventSlugIndexRoute,
 }

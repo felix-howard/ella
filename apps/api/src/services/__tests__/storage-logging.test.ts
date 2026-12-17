@@ -104,6 +104,10 @@ describe('storage signed URL and logging hardening', () => {
       key: 'staff-files/org_1/staff_1/documents/file-uuid.pdf',
       filename: 'file-uuid.pdf',
     },
+    {
+      key: 'clients/client_1/tip-log/signatures/2027-uuid.png',
+      filename: '2027-uuid.png',
+    },
   ])('redacts storage path $key and URLs from storage error logs', async ({ key, filename }) => {
     mockGetSignedUrl.mockRejectedValueOnce(
       new Error(`failed for ${key} at https://signed.example.com/private.pdf?token=secret`)

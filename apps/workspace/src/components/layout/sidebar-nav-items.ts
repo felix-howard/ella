@@ -1,4 +1,5 @@
 import {
+  HandCoins,
   KeyRound,
   LayoutDashboard,
   Megaphone,
@@ -15,6 +16,7 @@ const BASE_NAV_ITEMS = [
   { path: '/', i18nKey: 'nav.dashboard', icon: LayoutDashboard },
   { path: '/clients', i18nKey: 'nav.clients', icon: Users },
   { path: '/messages', i18nKey: 'nav.messages', icon: MessageSquare },
+  { path: '/tip-logs', i18nKey: 'nav.tipLogs', icon: HandCoins },
 ] as const satisfies readonly NavItem[]
 
 // Visible to ADMIN + MANAGER (client/lead management tier)

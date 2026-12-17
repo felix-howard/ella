@@ -173,6 +173,8 @@ export const listClientsQuerySchema = z.object({
   tag: z.string().max(50).regex(/^[a-z0-9-]+$/).optional(),
   // Filter by client type (entity separation)
   clientType: z.enum(['INDIVIDUAL', 'BUSINESS']).optional(),
+  // Only clients with exactly this phone (10 digits), never their group members
+  phone: z.string().regex(/^\d{10}$/).optional(),
 })
 
 // Compatible manager update input. `staffIds` replaces the full manager set;

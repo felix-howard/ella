@@ -38,6 +38,14 @@ Ella streamlines tax preparation workflows by automating document collection, cl
 - Voicemail recording and transcription
 - Magic link portal for client communication
 
+### Tip Log
+- Nail techs log daily tips by text (`45 30` = cash, then card) to a separate tip number, or on a personal page opened from a link, with no login
+- Evening reminders and a monthly summary text, sent only to techs who agreed
+- Staff: tip log list, Tips tab on the client, QR sign-up sheet
+- PDF report the tech shares with the salon
+- Year-end signature by the tech on the personal page, and the whole year as Excel or PDF
+- Guide: [docs/tip-log-guide.md](docs/tip-log-guide.md)
+
 ### Operational Activity
 - Canonical `ActivityLog` timeline for meaningful staff, client, and system actions
 - Dashboard recent activity and client overview activity surfaces
@@ -133,6 +141,7 @@ R2_ACCESS_KEY_ID=xxx
 R2_SECRET_ACCESS_KEY=xxx
 IDENTITY_DOC_RETENTION_DAYS=90
 TRUST_PROXY_HEADERS=false
+TIP_LOG_REMINDERS_ENABLED=false
 VITE_LANDING_URL=http://localhost:4321
 GOOGLE_DRIVE_CLIENT_ID=xxx.apps.googleusercontent.com
 GOOGLE_DRIVE_CLIENT_SECRET=xxx
@@ -141,6 +150,12 @@ GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY=64_hex_characters
 GOOGLE_DRIVE_SCOPES=https://www.googleapis.com/auth/drive
 ```
 Workspace PWA push notifications require the Web Push VAPID variables above on the API. Generate keys with `pnpm -F @ella/api exec web-push generate-vapid-keys --json`, deploy API and Workspace over HTTPS, then staff must add Workspace to the iPhone Home Screen before enabling notifications.
+
+Tip Log: `TIP_LOG_REMINDERS_ENABLED` turns the evening reminders and monthly summary texts on. They text real people, so leave it `false` until the pilot starts. The reminder job runs only with `NODE_ENV=production`. With reminders off, texts that come in to the tip number are still answered. The tip number is not an env var: an administrator enters it in Settings -> Organization (`Organization.tipPhoneNumber`); it cannot be the office number. Twilio setup:
+- `TWILIO_WEBHOOK_BASE_URL` (the public address of the API) must be set, otherwise no delivery reports arrive for texts from the tip number.
+- Set "A message comes in" of the tip number to `https://<api-domain>/webhooks/twilio/tip-sms` (HTTP POST).
+- If the tip number sits in a Messaging Service, that service must use "Defer to sender's webhook". Set the webhook `/webhooks/twilio/sms` on the main office number first, otherwise client texts stop.
+- After deploy, check that the Inngest functions `process-tip-sms` and `send-tip-reminders` are listed; if not, Sync the app.
 
 Google Drive folder automation is optional and API-only. Configure a Google Cloud OAuth client with the redirect URI above, keep the app internal to the firm Workspace when possible, and store a 32-byte hex token encryption key in `GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY`. Admins connect the firm Drive account from Workspace Organization settings, choose a root folder, and may add an admin Google Group fallback. Staff can store zero, one, or many Drive email aliases in their profile; Drive sharing targets the Ella login email plus those aliases, normalized and deduped. Existing client folders reconcile staff/admin ACLs when managers, staff Drive email aliases, roles, or active access change. Client folder creation runs through Inngest after the API marks the Drive row `CREATING`, so production deploys must expose and sync `/api/inngest` before staff use the create/retry button. Once the folder is `READY`, Ella sends the client one English SMS with the `AM WORK/SHARED TO CLIENT` Drive link through the normal message history; SMS-disabled environments skip without marking Drive creation failed. Client profile status checks also verify the root folder: a confirmed missing or trashed root clears the Ella connection and restores the create action, while an unavailable/disconnected Drive or transient provider error preserves the existing record.
 
@@ -263,7 +278,8 @@ REST API with 85+ endpoints organized by feature:
 - **Messages** - Conversations, SMS, voice calls
 - **Voice** - Token generation, presence, recordings
 - **Push** - Workspace PWA Web Push subscriptions and test notifications
-- **Webhooks** - Twilio callbacks (calls, SMS)
+- **Tip Log** - Staff tip logs (`/tip-logs`), personal tip page (`/public/tips/:token`)
+- **Webhooks** - Twilio callbacks (calls, SMS, tip number)
 
 See OpenAPI docs at `/api/docs` when running backend.
 
@@ -283,6 +299,8 @@ pnpm lint
 pnpm build
 ```
 
+Tip log database tests are skipped unless `TIP_LOG_TEST_DATABASE_URL` points at a local Postgres; setup is in the header of `apps/api/src/services/tip-log/__tests__/tip-log-database.test.ts`.
+
 **Test Coverage:**
 - 578+ portal & schedule C tests
 - 26+ API team/org tests
@@ -295,6 +313,7 @@ pnpm build
 - `docs/codebase-summary.md` - Current status overview
 - `docs/code-standards.md` - Development guidelines
 - `docs/system-architecture.md` - Technical architecture
+- `docs/tip-log-guide.md` - Tip log: how techs and staff use it
 - `docs/design-guidelines.md` - UI/UX standards
 - `docs/project-roadmap.md` - Future planning
 

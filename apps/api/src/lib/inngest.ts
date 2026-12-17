@@ -92,6 +92,18 @@ export type ClientDriveStructureCreateEvent = {
 }
 
 /**
+ * Event payload for a text to the tip number, already stored in TipSmsMessage.
+ * Carries no phone number, name or text.
+ */
+export type TipSmsReceivedEvent = {
+  data: {
+    messageId: string
+    /** Hash of organization and phone, so that texts of one phone are handled in order */
+    phoneKey: string
+  }
+}
+
+/**
  * Event map for type-safe event handling
  */
 export type Events = {
@@ -101,6 +113,7 @@ export type Events = {
   'document/group-batch': DocumentGroupBatchEvent
   'message/staff-sent': StaffMessageSentEvent
   'client/drive-structure.create': ClientDriveStructureCreateEvent
+  'tip-sms/received': TipSmsReceivedEvent
 }
 
 /**

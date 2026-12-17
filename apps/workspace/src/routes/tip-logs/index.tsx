@@ -15,6 +15,7 @@ import {
 import { Button, cn } from '@ella/ui'
 import { PageContainer } from '../../components/layout'
 import { TipLogTable } from '../../components/tip-log/tip-log-table'
+import { TipRecentUseCard } from '../../components/tip-log/tip-recent-use-card'
 import { TipSignUpRequestsCard } from '../../components/tip-log/tip-sign-up-requests-card'
 import { TIP_LOG_LIST_KEY } from '../../components/tip-log/use-tip-log'
 import { useDebouncedValue } from '../../hooks'
@@ -102,6 +103,7 @@ function TipLogListPage() {
       </div>
 
       {canManageClients && <TipSignUpRequestsCard />}
+      {data && <TipRecentUseCard recentUse={data.recentUse} />}
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[200px] max-w-md flex-1">

@@ -18,6 +18,7 @@ export function TipLogTable({ rows, isOutdated }: TipLogTableProps) {
     { key: 'name', isNumber: false },
     { key: 'status', isNumber: false },
     { key: 'lastEntry', isNumber: false },
+    { key: 'recent', isNumber: false },
     { key: 'missing', isNumber: true },
     { key: 'month', isNumber: true },
     { key: 'year', isNumber: true },
@@ -26,7 +27,7 @@ export function TipLogTable({ rows, isOutdated }: TipLogTableProps) {
   return (
     <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
       <div className={cn('overflow-x-auto', isOutdated && 'opacity-60')}>
-        <table className="w-full min-w-[960px] text-sm">
+        <table className="w-full min-w-[1080px] text-sm">
           <thead className="border-b border-border/50 bg-muted/40 text-xs text-muted-foreground">
             <tr>
               {headers.map(({ key, isNumber }) => (
@@ -65,6 +66,22 @@ export function TipLogTable({ rows, isOutdated }: TipLogTableProps) {
                   {row.lastEntryDate
                     ? formatShortDay(row.lastEntryDate, i18n.language, row.year.year)
                     : '–'}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 text-foreground">
+                  {row.recentUse && row.recentUse.expectedDays > 0
+                    ? t('tipLog.recent.days', {
+                        logged: row.recentUse.loggedDays,
+                        expected: row.recentUse.expectedDays,
+                      })
+                    : '–'}
+                  {row.recentUse && row.recentUse.texts > row.recentUse.understoodTexts && (
+                    <span className="block text-xs text-amber-700 dark:text-amber-400">
+                      {t('tipLog.recent.unclear', {
+                        unclear: row.recentUse.texts - row.recentUse.understoodTexts,
+                        texts: row.recentUse.texts,
+                      })}
+                    </span>
+                  )}
                 </td>
                 <td
                   className={cn(

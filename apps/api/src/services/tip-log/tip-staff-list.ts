@@ -22,6 +22,7 @@ import {
   type MoneyTotals,
   type TipReminderState,
 } from './tip-page-view'
+import { loadRecentUse, type RecentUseLog, type TipRecentUse } from './tip-recent-use'
 import { toPlainName } from './tip-sms-format'
 import { buildTipReports, summarizeTipReports, sumTipMonths } from './tip-report-periods'
 import { firstReportYear, loadReportSources } from './tip-salon-report-service'
@@ -44,6 +45,8 @@ export interface TipListRow {
   year: MoneyTotals & { year: number }
   /** `openMonths`: finished months that some salon has not been given with the numbers of now */
   salonReports: { lastSharedMonth: string | null; openMonths: number }
+  /** Null for a tech who was invited but never agreed or logged anything */
+  recentUse: TipRecentUse | null
 }
 
 export interface TipList {
@@ -51,6 +54,8 @@ export interface TipList {
   total: number
   /** Of everything that matches the search, whatever status is chosen */
   counts: Record<TipStaffStatus, number>
+  /** Of the same logs as `counts`, without techs who never started */
+  recentUse: TipRecentUse
 }
 
 export interface TipListInput {
@@ -150,11 +155,22 @@ export async function loadTipList(input: TipListInput): Promise<TipList> {
       const { from } = monthRange(yearOf(today), monthOf(today))
       return { ...item, today, monthStart: from }
     })
-  const details = await loadPageDetails(organizationId, shown, now)
+  // Nothing is expected of a tech between the invitation and the answer to it
+  const started: RecentUseLog[] = found.flatMap(({ log, firstEntry }) => {
+    if (log.consentAt) {
+      return [{ ...log, startedOn: trackedFrom(log.consentAt, firstEntry, log.timezone) }]
+    }
+    return firstEntry ? [{ ...log, startedOn: workDateFromDb(firstEntry) }] : []
+  })
+  const [details, recentUse] = await Promise.all([
+    loadPageDetails(organizationId, shown, now),
+    loadRecentUse(organizationId, started, now),
+  ])
 
   return {
     total: chosen.length,
     counts,
+    recentUse: recentUse.total,
     rows: shown.map(({ log, phone, today, monthStart, firstEntry, lastEntryDate, staffStatus }) => {
       const trackedSince = trackedFrom(log.createdAt, firstEntry, log.timezone)
       const month = today.slice(0, 7)
@@ -193,6 +209,7 @@ export async function loadTipList(input: TipListInput): Promise<TipList> {
           ...moneyStrings(sumTipMonths(months.filter((item) => item.month.startsWith(year)))),
         },
         salonReports: { lastSharedMonth, openMonths: openMonths.length },
+        recentUse: recentUse.byLog.get(log.id) ?? null,
       }
     }),
   }

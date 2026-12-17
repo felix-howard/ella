@@ -792,6 +792,122 @@ describe.skipIf(!databaseUrl)('tip logs for staff on Postgres', () => {
       expect(await names('nobody')).toEqual([])
     })
 
+    describe('measures how it works out in the last 14 days', () => {
+      const DAY_MS = 24 * 60 * 60 * 1000
+      const texts = (phone: string, outcomes: (string | null)[], extra: object = {}) =>
+        prisma.tipSmsMessage.createMany({
+          data: outcomes.map((outcome) => ({
+            organizationId,
+            direction: 'INBOUND' as const,
+            phone,
+            body: 'x',
+            createdAt: NOW,
+            ...(outcome ? { result: { outcome } } : {}),
+            ...extra,
+          })),
+        })
+
+      it('in days logged out of days expected, up to yesterday', async () => {
+        // NOW is June 15 for these techs, so the 14 days are June 1 to 14
+        const long = await createLog('A long', ['2027-05-31', '2027-06-01', '2027-06-14'], consent)
+        await prisma.tipEntry.create({
+          data: {
+            organizationId,
+            tipLogId: long.id,
+            workplaceId: (
+              await prisma.tipWorkplace.create({ data: { tipLogId: long.id, name: 'Second' } })
+            ).id,
+            workDate: workDateToDb('2027-06-14'),
+            isDayOff: true,
+            source: 'PORTAL',
+          },
+        })
+        await createLog('B new', ['2027-06-13', '2027-06-15'], {
+          ...consent,
+          // Set up in May, but agreed only then
+          consentAt: new Date('2027-06-12T15:00:00Z'),
+        })
+        await createLog('C since today', [], { ...consent, consentAt: NOW })
+        await createLog('D invited', [])
+        await createLog('E stopped before starting', [], { optedOutAt: NOW })
+        await createLog('F never agreed', ['2027-06-11', '2027-06-12', '2027-06-14'])
+        const { rows, recentUse } = await list()
+        const none = { texts: 0, understoodTexts: 0 }
+        expect(rows.map((row) => row.recentUse)).toEqual([
+          { loggedDays: 2, expectedDays: 14, ...none },
+          { loggedDays: 1, expectedDays: 3, ...none },
+          { loggedDays: 0, expectedDays: 0, ...none },
+          null,
+          null,
+          { loggedDays: 3, expectedDays: 4, ...none },
+        ])
+        expect(recentUse).toEqual({ loggedDays: 6, expectedDays: 21, ...none })
+        // Whatever status or page is shown, like the counts
+        expect((await list({ status: 'INVITED', limit: 1 })).recentUse).toEqual(recentUse)
+        expect((await list({ search: 'B new' })).recentUse).toEqual(rows[1].recentUse)
+      })
+
+      it('in texts understood the first time', async () => {
+        const couple = { ...consent, phone: '+17135550301' }
+        const lan = await createLog('A Lan', ['2027-06-14'], couple)
+        await createLog('B Minh', ['2027-06-14'], couple)
+        const an = await createLog('C An', ['2027-06-14'], consent)
+        await texts(lan.phone, [
+          'SAVED',
+          'ASKED_KIND',
+          'TOTAL',
+          'ASKED_AGAIN',
+          'UNCLEAR_FUTURE_DATE',
+          'ASKED_CONFIRM',
+          'REFUSED',
+        ])
+        await texts(lan.phone, ['SAVED'], { tipLogId: lan.id })
+        // Nothing to read, not handled yet, or not the fault of the text
+        const ignored = ['REACTION', 'PHOTO', 'UNKNOWN_PHONE', 'JOIN_NEEDS_REVIEW', 'FAILED', null]
+        await texts(lan.phone, ignored)
+        await texts(an.phone, ['SAVED'], {
+          createdAt: new Date(NOW.getTime() - 14 * DAY_MS + 60_000),
+        })
+        await texts(an.phone, ['UNCLEAR_NOT_UNDERSTOOD'], {
+          createdAt: new Date(NOW.getTime() - 14 * DAY_MS - 1),
+        })
+        await texts('+17135550399', ['UNCLEAR_NOT_UNDERSTOOD'])
+        // The same phone at another office
+        await texts(lan.phone, ['SAVED'], {
+          organizationId: (await createOrganization()).id,
+        })
+        const { rows, recentUse } = await list()
+        expect(rows.map((row) => [row.recentUse?.understoodTexts, row.recentUse?.texts])).toEqual([
+          [5, 8],
+          [4, 7],
+          [1, 1],
+        ])
+        // Nobody knows whose the other 7 were, but they are counted once
+        expect(recentUse).toMatchObject({ understoodTexts: 6, texts: 9 })
+        expect((await list({ search: 'B Minh' })).rows[0].recentUse).toEqual(rows[1].recentUse)
+
+        // With an own number Lan keeps the text that is surely hers
+        await prisma.tipLog.update({ where: { id: lan.id }, data: { phone: '+17135550302' } })
+        const moved = await list()
+        expect(moved.rows[0].recentUse).toMatchObject({ understoodTexts: 1, texts: 1 })
+        expect(moved.rows[1].recentUse).toEqual(rows[1].recentUse)
+        expect(moved.recentUse).toEqual(recentUse)
+      })
+
+      it('only for the clients the viewer may see', async () => {
+        await createLog('A', ['2027-06-14'], consent)
+        const own = await createLog('B', [], consent)
+        await texts(own.phone, ['SAVED'])
+        // Somebody else on the same phone, whom this viewer may not see
+        const other = await createLog('C', [], { ...consent, phone: own.phone })
+        await texts(own.phone, ['SAVED', 'TOTAL'], { tipLogId: other.id })
+        const { recentUse } = await list({ clientScope: { id: own.clientId } })
+        expect(recentUse).toEqual({ loggedDays: 0, expectedDays: 14, texts: 1, understoodTexts: 1 })
+        const nobody = { loggedDays: 0, expectedDays: 0, texts: 0, understoodTexts: 0 }
+        expect((await list({ search: 'nobody' })).recentUse).toEqual(nobody)
+      })
+    })
+
     it('needs the same few queries for 1 log and for 500', async () => {
       await createLog('First', ['2027-06-01'])
       // Prisma reports queries a little later, also those of the setup before
@@ -825,13 +941,15 @@ describe.skipIf(!databaseUrl)('tip logs for staff on Postgres', () => {
           phone,
           displayName: name,
           timezone: TIMEZONE,
+          ...consent,
+          status: 'ACTIVE' as const,
           accessToken: randomUUID(),
         })),
       })
       const many = await count()
       expect([one.total, many.total]).toEqual([1, 501])
       expect(many.queries).toBe(one.queries)
-      expect(one.queries).toBe(6)
+      expect(one.queries).toBe(8)
     })
   })
 

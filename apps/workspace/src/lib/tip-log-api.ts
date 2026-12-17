@@ -16,6 +16,15 @@ export interface TipTotals {
   total: string
 }
 
+/** The last 14 days, up to yesterday */
+export interface TipRecentUse {
+  loggedDays: number
+  expectedDays: number
+  /** Texts Ella tried to read. On a shared phone it can be unclear whose: then they count for all. */
+  texts: number
+  understoodTexts: number
+}
+
 export interface TipLogListRow {
   id: string
   clientId: string
@@ -29,12 +38,16 @@ export interface TipLogListRow {
   year: TipTotals & { year: number }
   /** Reports the tech opened to share with a salon, of this year and last year */
   salonReports: { lastSharedMonth: string | null; openMonths: number }
+  /** Null for a tech who was invited but never started */
+  recentUse: TipRecentUse | null
 }
 
 export interface TipLogListResponse {
   data: TipLogListRow[]
   /** For the current search, whatever status is chosen */
   counts: Record<TipLogStatus, number>
+  /** Of everybody in `counts` who has started */
+  recentUse: TipRecentUse
   pagination: { page: number; limit: number; total: number; totalPages: number }
 }
 

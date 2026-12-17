@@ -138,7 +138,7 @@ tipLogStaffRoute.use('*', requireOrg, async (c, next) => {
 tipLogStaffRoute.get('/', validate('query', tipListQuerySchema), async (c) => {
   const { user, organizationId } = viewer(c)
   const { page, limit, search, status } = c.req.valid('query')
-  const { rows, total, counts } = await loadTipList({
+  const { rows, total, counts, recentUse } = await loadTipList({
     organizationId,
     clientScope: buildClientScopeFilter(user),
     canViewFullPhone: canViewFullPhone(user),
@@ -150,6 +150,7 @@ tipLogStaffRoute.get('/', validate('query', tipListQuerySchema), async (c) => {
   return c.json({
     data: rows,
     counts,
+    recentUse,
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   })
 })

@@ -1,10 +1,15 @@
 /** Twelve months and the year total, in the columns of the CPA's Excel file */
 import { useTranslation } from 'react-i18next'
+import {
+  formatAmount,
+  formatMonth,
+  formatShortMonth,
+  monthOfDate,
+  yearOfDate,
+} from '@ella/shared/tip-log'
 import type { TipPageState } from '../hooks/use-tip-page'
 import type { TipPageData, TipTotals } from '../lib/tip-api'
-import { formatMonth, formatShortMonth, monthOfDate, yearOfDate } from '../lib/tip-calendar'
 import { goToSection } from '../lib/go-to-section'
-import { formatAmount } from '../lib/tip-money'
 import { MONTH_SECTION_ID } from './month-section'
 import { FOCUS_RING, TipButton, TipCard } from './tip-button'
 

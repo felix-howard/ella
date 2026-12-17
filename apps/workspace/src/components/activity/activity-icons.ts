@@ -2,6 +2,7 @@ import {
   Building2,
   ClipboardCheck,
   FileText,
+  HandCoins,
   Link2,
   LockKeyhole,
   MessageSquare,
@@ -24,6 +25,7 @@ export const ACTIVITY_CATEGORY_OPTIONS: ActivityCategory[] = [
   'TEAM',
   'LEAD',
   'UPLOAD_LINK',
+  'TIP_LOG',
   'AUTH',
   'SYSTEM',
 ]
@@ -43,6 +45,7 @@ export const activityIconConfig: Record<ActivityCategory, ActivityIconConfig> = 
   TEAM: { icon: Users, className: 'text-indigo-600 bg-indigo-500/10 border-indigo-500/20' },
   LEAD: { icon: Building2, className: 'text-pink-600 bg-pink-500/10 border-pink-500/20' },
   UPLOAD_LINK: { icon: Link2, className: 'text-teal-600 bg-teal-500/10 border-teal-500/20' },
+  TIP_LOG: { icon: HandCoins, className: 'text-lime-600 bg-lime-500/10 border-lime-500/20' },
   AUTH: { icon: LockKeyhole, className: 'text-rose-600 bg-rose-500/10 border-rose-500/20' },
   SYSTEM: { icon: RefreshCw, className: 'text-muted-foreground bg-muted border-border' },
 }

@@ -3,9 +3,14 @@
  * salon, closing a day or a new day starting never drops what was typed.
  */
 import { useState } from 'react'
-import { describeFailure, type TipDayValues, type TipPageData } from '../lib/tip-api'
-import { monthOfDate, yearOfDate } from '../lib/tip-calendar'
-import { readDraft, toDayValues } from '../lib/tip-day-draft'
+import {
+  monthOfDate,
+  readDraft,
+  type TipDayValues,
+  toDayValues,
+  yearOfDate,
+} from '@ella/shared/tip-log'
+import { describeFailure, type TipPageData } from '../lib/tip-api'
 import {
   currentDraft,
   dayOff,

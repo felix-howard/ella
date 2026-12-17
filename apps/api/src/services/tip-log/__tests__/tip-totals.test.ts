@@ -2,7 +2,14 @@ import { Prisma } from '@ella/db'
 import { describe, expect, it } from 'vitest'
 import { parseTipAmount } from '../tip-amounts'
 import { workDateToDb } from '../tip-dates'
-import { missingDays, monthTotals, onTimeLogging, trackedFrom, yearTotals } from '../tip-totals'
+import {
+  isLoggedOnTime,
+  missingDays,
+  monthTotals,
+  onTimeLogging,
+  trackedFrom,
+  yearTotals,
+} from '../tip-totals'
 
 const row = (date: string, cash: string, card: string) => ({
   workDate: workDateToDb(date),
@@ -113,5 +120,15 @@ describe('trackedFrom', () => {
 
   it('starts earlier when earlier days were filled in', () => {
     expect(from('2027-01-02')).toBe('2027-01-02')
+  })
+})
+
+describe('isLoggedOnTime', () => {
+  it('counts two days on the calendar of the tech', () => {
+    const workDate = workDateToDb('2027-03-10')
+    // March 12, 11:59 PM in Los Angeles, already March 13 in Chicago
+    const firstLoggedAt = new Date('2027-03-13T07:59:00Z')
+    expect(isLoggedOnTime({ workDate, firstLoggedAt }, 'America/Los_Angeles')).toBe(true)
+    expect(isLoggedOnTime({ workDate, firstLoggedAt }, 'America/Chicago')).toBe(false)
   })
 })

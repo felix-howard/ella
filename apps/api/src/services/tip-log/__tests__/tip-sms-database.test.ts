@@ -47,6 +47,7 @@ import type * as twilioClient from '../../sms/twilio-client'
 import type * as tipSmsSender from '../tip-sms-sender'
 import { addDays, textToday, workDateToDb } from '../tip-dates'
 import { saveEntry } from '../tip-entry-service'
+import { sendTipInvitation } from '../tip-invitation'
 import { enrollTipLog, pauseTipLog } from '../tip-log-service'
 import { findTipOrganization, receiveTipSms } from '../tip-sms-inbox'
 import { processOldestTipSms } from '../tip-sms-processing'
@@ -139,7 +140,7 @@ describe.skipIf(!databaseUrl)('texts to the tip number', () => {
     mocks.sendEvent.mockResolvedValue({ ids: [] })
     mocks.sendSms.mockImplementation(async () => ({ success: true, sid: sid(), status: 'queued' }))
     mocks.askAi.mockResolvedValue({ success: true, data: { intent: 'UNCLEAR' } })
-    tipPhoneNumber = `+1878${randomInt(2_000_000, 9_999_999)}`
+    tipPhoneNumber = `+1${randomInt(2_000_000_000, 9_999_999_999)}`
     organizationId = (
       await prisma.organization.create({
         data: { clerkOrgId: randomUUID(), name: 'Test firm', state: 'TX', tipPhoneNumber },
@@ -175,6 +176,21 @@ describe.skipIf(!databaseUrl)('texts to the tip number', () => {
       expect(await receive('45 30')).toBe('IGNORED')
       expect(await prisma.tipSmsMessage.count({ where: { organizationId } })).toBe(0)
     })
+  })
+
+  it('takes a YES to the invitation of the office as consent', async () => {
+    const log = await enroll('Lan Tran', { consentSource: undefined })
+    expect(log.consentAt).toBeNull()
+    const { id: staffId } = await prisma.staff.create({
+      data: { email: `${randomUUID()}@example.test`, name: 'Mai', organizationId },
+    })
+    const invite = { organizationId, tipLogId: log.id, staffId }
+    expect(await sendTipInvitation(invite)).toEqual({ status: 'SENT' })
+    expect(await text('Yes')).toHaveLength(1)
+    const after = await prisma.tipLog.findUniqueOrThrow({ where: { id: log.id } })
+    expect(after).toMatchObject({ status: 'ACTIVE', consentSource: 'SMS' })
+    expect(after.consentAt).not.toBeNull()
+    expect(await entries()).toEqual([])
   })
 
   describe('saving', () => {
@@ -1026,7 +1042,7 @@ describe.skipIf(!databaseUrl)('texts to the tip number', () => {
   it('keeps organizations apart, even for the same phone', async () => {
     await enroll()
     const first = { organizationId, tipPhoneNumber }
-    tipPhoneNumber = `+1878${randomInt(2_000_000, 9_999_999)}`
+    tipPhoneNumber = `+1${randomInt(2_000_000_000, 9_999_999_999)}`
     organizationId = (
       await prisma.organization.create({
         data: { clerkOrgId: randomUUID(), name: 'Other firm', tipPhoneNumber },

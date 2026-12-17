@@ -43,6 +43,10 @@ export interface TipSmsCopy {
   total(month: TipTotals, year: TipTotals, today: WorkDate): string
   link(person: string, url: string): string
   joined(person: string, url: string): string
+  /** Sent by staff: who writes, what it is, how often, and how to stop */
+  invite(office: string, person: string, url: string): string
+  /** Sent by staff to a tech who has agreed to texts before, after the link changed */
+  newLink(person: string, url: string): string
   edit(url: string): string
   help(): string
   started(): string
@@ -66,6 +70,20 @@ const money = (totals: TipTotals) => ({
 })
 const dayTotal = ({ cashAmount, cardAmount }: TipDayValues) =>
   formatMoney(new Prisma.Decimal(cashAmount).plus(cardAmount))
+/** The office may be shortened but is never left out: the tech has to know who is asking */
+const invitation = (
+  office: string,
+  intro: (person: string) => string,
+  names: string[],
+  end: string
+) => {
+  const versions = names.map((name) => intro(name) + end)
+  const room = SMS_SEGMENT_LENGTH - versions[versions.length - 1].length
+  return firstThatFits(
+    ...versions.map((version) => office + version),
+    office.slice(0, room).trim() + versions[versions.length - 1]
+  )
+}
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const isSameMonth = (a: WorkDate, b: WorkDate) => a.slice(0, 7) === b.slice(0, 7)
 const monthLabel = (date: WorkDate) => `${Number(date.slice(5, 7))}/${date.slice(0, 4)}`
@@ -127,6 +145,18 @@ const VI: TipSmsCopy = {
       `So tip: ${url}\nMoi toi se nhac. Ngung: STOP`
     )
   },
+  invite: (office, person, url) =>
+    invitation(
+      office || 'Van phong thue',
+      (name) => ` moi ${name} ghi tip: ${url}`,
+      [person || 'ban', 'ban'],
+      '\nNhan YES: moi toi 1 tin nhac. STOP de ngung'
+    ),
+  newLink: (person, url) =>
+    firstThatFits(
+      `Link moi vao so tip cua ${person || 'ban'}: ${url}`,
+      `Link moi vao so tip: ${url}`
+    ),
   edit: (url) => `Muon sua: nhan ngay va 2 so dung, vi du 12/17 45 30, hoac mo ${url}`,
   help: () =>
     'Moi toi nhan 2 so: tien mat roi the, vi du 45 30. Nghi lam: NGHI. Xem tong: TONG. Sua: SUA. Trang cua ban: LINK. Ngung nhan tin: STOP',
@@ -204,6 +234,18 @@ const EN: TipSmsCopy = {
       `Tip log: ${url}\nWe text you each evening. To stop: STOP`
     )
   },
+  invite: (office, person, url) =>
+    invitation(
+      office || 'Your tax office',
+      (name) => `: ${name} tip log: ${url}`,
+      [person ? `${person}'s` : 'your', 'your'],
+      '\nReply YES for 1 text each evening. STOP to end'
+    ),
+  newLink: (person, url) =>
+    firstThatFits(
+      person ? `New link to the tip log of ${person}: ${url}` : `New link to your tip log: ${url}`,
+      `New link to your tip log: ${url}`
+    ),
   edit: (url) =>
     `To fix a day, text the date and 2 correct numbers, like 12/17 45 30, or open ${url}`,
   help: () =>

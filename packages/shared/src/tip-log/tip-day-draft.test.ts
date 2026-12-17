@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { TipDayValues } from './tip-api'
 import {
   addDayValues,
   draftFromValues,
@@ -7,6 +6,7 @@ import {
   isUntouchedDraft,
   readDraft,
   toDayValues,
+  type TipDayValues,
 } from './tip-day-draft'
 
 const values = (cashAmount: string, cardAmount: string, note: string | null = null) =>

@@ -25,6 +25,16 @@ export function formatWeekday(date: string, language: string): string {
   return format(date, language, { weekday: 'short' })
 }
 
+/** "Thứ 5, 17 thg 12" / "Thu, Dec 17", for tables; the year only when it is not `year` */
+export function formatShortDay(date: string, language: string, year?: number): string {
+  return format(date, language, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(year === undefined || year === yearOfDate(date) ? {} : { year: 'numeric' }),
+  })
+}
+
 /** "Tháng 12/2026" / "December 2026"; `month` is YYYY-MM */
 export function formatMonth(month: string, language: string): string {
   if (language === 'vi') return `Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`

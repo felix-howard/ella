@@ -32,6 +32,20 @@ export async function lockTipPhone(
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`
 }
 
+/** Serializes changes of one log and its salons. False when there is no such log. */
+export async function lockTipLogRow(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  tipLogId: string
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "TipLog"
+    WHERE "id" = ${tipLogId} AND "organizationId" = ${organizationId}
+    FOR NO KEY UPDATE
+  `
+  return rows.length > 0
+}
+
 export async function lockTipDay(
   tx: Prisma.TransactionClient,
   workplaceId: string,

@@ -537,7 +537,7 @@ export async function fetchMediaBlobUrl(relativePath: string): Promise<string> {
 }
 
 // Core fetch wrapper with error handling, timeout, and retry logic
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { params, timeout = DEFAULT_TIMEOUT, retries = MAX_RETRIES, ...fetchOptions } = options
   const url = buildUrl(path, params)
 
@@ -824,10 +824,12 @@ export const api = {
     // Search for existing client by phone (for returning client detection)
     searchByPhone: async (phone: string) => {
       // Normalize phone by removing non-digits
-      const normalizedPhone = phone.replace(/\D/g, '')
+      const normalizedPhone = phone.replace(/\D/g, '').slice(-10)
       if (normalizedPhone.length < 10) return null
       const result = await request<PaginatedResponse<ClientWithActions>>('/clients', {
-        params: { search: normalizedPhone, limit: 1 },
+        // Only a person with this very phone: not a company, not the owner of a
+        // company that has it
+        params: { search: normalizedPhone, phone: normalizedPhone, limit: 1, clientType: 'INDIVIDUAL' },
       })
       return result.data?.[0] ?? null
     },
@@ -3287,6 +3289,7 @@ export type ActivityCategory =
   | 'TEAM'
   | 'LEAD'
   | 'UPLOAD_LINK'
+  | 'TIP_LOG'
   | 'AUTH'
   | 'SYSTEM'
 
@@ -4632,6 +4635,8 @@ export interface OrgSettings {
   twilioInboundNumber: string | null
   firmEmail: string | null
   firmWebsite: string | null
+  /** Number the techs text their tips to; null until the office has one */
+  tipPhoneNumber: string | null
 }
 
 export type OrgSettingsUpdateInput = Partial<

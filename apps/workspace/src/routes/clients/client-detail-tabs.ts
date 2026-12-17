@@ -13,6 +13,7 @@ export type TabType =
   | 'contractors'
   | 'agreements'
   | 'payments'
+  | 'tips'
 
 const BASE_CLIENT_TAB_IDS: TabType[] = ['overview', 'files', 'services']
 
@@ -26,6 +27,7 @@ export const VALID_TAB_PARAMS: TabType[] = [
   'contractors',
   'agreements',
   'payments',
+  'tips',
 ]
 
 export const DEFAULT_CLIENT_TAB: TabType = 'files'
@@ -89,6 +91,7 @@ export function getAvailableTabIds(
     ...paymentsTabs,
     'data-entry',
     'shared-docs',
+    'tips',
     'schedule-c',
     'schedule-e',
   ]

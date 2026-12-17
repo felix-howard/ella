@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TipDayValues } from './tip-api'
+import type { TipDayValues } from '@ella/shared/tip-log'
 import {
   currentDraft,
   discard,

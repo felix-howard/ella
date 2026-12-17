@@ -3,7 +3,7 @@
  * client gets a tip log; everybody else gets one and the same answer, so that
  * nobody can find out who is a client. Never creates a client.
  */
-import type { TipLog } from '@ella/db'
+import type { Prisma, TipLog } from '@ella/db'
 import { prisma } from '../../lib/db'
 import { acceptTipLog, enrollTipLog } from './tip-log-service'
 import { timezoneForState } from './tip-us-timezones'
@@ -17,8 +17,19 @@ interface TipSignUp {
   phone: string
 }
 
+const isPlaceholder: Prisma.ClientWhereInput = {
+  name: PLACEHOLDER_CLIENT_NAME,
+  source: { in: ['INCOMING_SMS', 'INCOMING_CALL'] },
+}
+
+/** People who can have a tip log: not companies, not callers nobody has identified */
+export const canHaveTipLog = {
+  clientType: 'INDIVIDUAL',
+  NOT: isPlaceholder,
+} satisfies Prisma.ClientWhereInput
+
 /** Client phones are stored as +1XXXXXXXXXX; older records may lack the prefix */
-function storedPhoneForms(phone: string): string[] {
+export function storedPhoneForms(phone: string): string[] {
   const digits = phone.replace(/\D/g, '')
   return /^1\d{10}$/.test(digits) ? [phone, digits, digits.slice(1)] : [phone]
 }
@@ -28,9 +39,8 @@ export async function signUpByText({ organizationId, phone }: TipSignUp): Promis
   const clients = await prisma.client.findMany({
     where: {
       organizationId,
-      clientType: 'INDIVIDUAL',
       phone: { in: storedPhoneForms(phone) },
-      NOT: { name: PLACEHOLDER_CLIENT_NAME, source: { in: ['INCOMING_SMS', 'INCOMING_CALL'] } },
+      ...canHaveTipLog,
     },
     select: { id: true },
     take: 2,

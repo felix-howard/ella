@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   daysOfMonth,
   formatDay,
   formatMonth,
+  formatShortDay,
   formatShortMonth,
   formatTime,
   reminderTimes,
@@ -11,16 +12,21 @@ import {
 
 describe('tip calendar', () => {
   it.each(['Pacific/Kiritimati', 'Pacific/Honolulu'])('ignores a phone set to %s', (zone) => {
-    const original = process.env.TZ
-    process.env.TZ = zone
+    vi.stubEnv('TZ', zone)
     try {
       expect(formatDay('2027-01-01', 'en')).toBe('Friday, January 1')
       expect(formatDay('2027-01-01', 'vi')).toBe('Thứ Sáu, 1 tháng 1')
       expect(formatMonth('2027-01', 'en')).toBe('January 2027')
       expect(shiftMonth('2027-01', -1)).toBe('2026-12')
     } finally {
-      process.env.TZ = original
+      vi.unstubAllEnvs()
     }
+  })
+
+  it('writes short days, with the year only when it is another one', () => {
+    expect(formatShortDay('2027-12-07', 'en', 2027)).toBe('Tue, Dec 7')
+    expect(formatShortDay('2026-12-07', 'en', 2027)).toBe('Mon, Dec 7, 2026')
+    expect(formatShortDay('2027-12-07', 'vi')).toMatch(/ 3, 7 thg 12$/)
   })
 
   it('names months', () => {

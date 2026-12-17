@@ -9,6 +9,7 @@ import { Prisma, type Language, type TipLog, type TipSource } from '@ella/db'
 import { prisma } from '../../lib/db'
 import { ACTIVITY_ACTIONS, ACTIVITY_TARGET_TYPES } from '../activity-actions'
 import { logClientPortalActivity, logStaffActivity, logSystemActivity } from '../activity-log'
+import { lockTipLogRow } from './tip-locks'
 import { lockAndReadTipOptOut } from './tip-opt-out'
 import {
   MAX_NAME_LENGTH,
@@ -22,7 +23,7 @@ const ACCESS_TOKEN_BYTES = 32
 
 export type TipLogActor = { type: 'STAFF'; staffId: string } | { type: 'TECH' } | { type: 'SYSTEM' }
 
-interface TipLogTarget {
+export interface TipLogTarget {
   organizationId: string
   tipLogId: string
   actor: TipLogActor
@@ -42,7 +43,7 @@ export function generateTipAccessToken(): string {
   return randomBytes(ACCESS_TOKEN_BYTES).toString('base64url')
 }
 
-async function logTipLogActivity(
+export async function logTipLogActivity(
   tipLog: TipLog,
   actor: TipLogActor,
   action: keyof typeof ACTIVITY_ACTIONS.TIP_LOG,
@@ -154,11 +155,7 @@ async function updateLockedTipLog(
 ): Promise<{ before: TipLog; after: TipLog; changed: boolean } | null> {
   return prisma.$transaction(async (tx) => {
     await prepare?.(tx)
-    await tx.$queryRaw`
-      SELECT "id" FROM "TipLog"
-      WHERE "id" = ${tipLogId} AND "organizationId" = ${organizationId}
-      FOR NO KEY UPDATE
-    `
+    await lockTipLogRow(tx, organizationId, tipLogId)
     const before = await tx.tipLog.findFirst({ where: { id: tipLogId, organizationId } })
     if (!before) return null
     const data = decide(before)

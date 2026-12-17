@@ -2,20 +2,13 @@
  * API of the personal tip page (/public/tips/:token).
  * Every call answers with the complete page, also after a change.
  */
+import type { TipDayValues } from '@ella/shared/tip-log'
 import { ApiError, request } from '../../../lib/api-client'
 
 /** Phones in a salon basement can wait forever; better to offer a retry */
 const REQUEST_TIMEOUT_MS = 20_000
 
 export type TipLanguage = 'VI' | 'EN'
-
-/** Amounts are exact decimal strings such as "45.00" */
-export interface TipDayValues {
-  cashAmount: string
-  cardAmount: string
-  isDayOff: boolean
-  note: string | null
-}
 
 export interface TipEntry extends TipDayValues {
   /** YYYY-MM-DD */

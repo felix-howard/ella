@@ -1,8 +1,8 @@
 /** The reason to open the page: log the day that just ended */
 import { useTranslation } from 'react-i18next'
+import { formatDay } from '@ella/shared/tip-log'
 import type { DayEditors } from '../hooks/use-day-editors'
 import type { TipPageData } from '../lib/tip-api'
-import { formatDay } from '../lib/tip-calendar'
 import { DayPanel } from './day-panel'
 
 export const TODAY_CARD_ID = 'tip-today'

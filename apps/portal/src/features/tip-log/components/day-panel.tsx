@@ -4,10 +4,9 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatMoney, yearOfDate } from '@ella/shared/tip-log'
 import type { DayEditor, DayEditors } from '../hooks/use-day-editors'
 import type { TipEntry, TipPageData, TipWorkplace } from '../lib/tip-api'
-import { yearOfDate } from '../lib/tip-calendar'
-import { formatMoney } from '../lib/tip-money'
 import { DayForm } from './day-form'
 import { DayQuestionPanel } from './day-question-panel'
 import { DaySummary } from './day-summary'

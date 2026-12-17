@@ -148,6 +148,12 @@ export const ACTIVITY_ACTIONS = {
     RESUMED: 'tip_log.resumed',
     ENTRY_CORRECTED: 'tip_log.entry_corrected',
     ENTRY_DELETED: 'tip_log.entry_deleted',
+    INVITATION_SENT: 'tip_log.invitation_sent',
+    LINK_SENT: 'tip_log.link_sent',
+    WORKPLACE_ADDED: 'tip_log.workplace_added',
+    WORKPLACE_UPDATED: 'tip_log.workplace_updated',
+    YEAR_LOCKED: 'tip_log.year_locked',
+    YEAR_UNLOCKED: 'tip_log.year_unlocked',
   },
   AUTH: {
     LOGIN_ACCEPTED: 'auth.login_accepted',

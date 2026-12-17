@@ -92,6 +92,15 @@ export function missingDays(
   return missing
 }
 
+/** Written down within two days of the work day, on the calendar of the tech */
+export function isLoggedOnTime(
+  row: { workDate: Date; firstLoggedAt: Date },
+  timezone: string
+): boolean {
+  const loggedOn = localToday(row.firstLoggedAt, timezone)
+  return daysBetween(workDateFromDb(row.workDate), loggedOn) <= ON_TIME_WITHIN_DAYS
+}
+
 export interface OnTimeLogging {
   loggedDays: number
   onTimeDays: number
@@ -110,8 +119,7 @@ export function onTimeLogging(
   const days = new Map<WorkDate, boolean>()
   for (const row of rows) {
     const date = workDateFromDb(row.workDate)
-    const onTime = daysBetween(date, localToday(row.firstLoggedAt, timezone)) <= ON_TIME_WITHIN_DAYS
-    days.set(date, (days.get(date) ?? true) && onTime)
+    days.set(date, (days.get(date) ?? true) && isLoggedOnTime(row, timezone))
   }
   const loggedDays = days.size
   const onTimeDays = [...days.values()].filter(Boolean).length

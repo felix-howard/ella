@@ -1,6 +1,6 @@
 /** Typed tips that are out of sight: another month, a closed day, or a new day began */
 import { useTranslation } from 'react-i18next'
-import { formatDay } from '../lib/tip-calendar'
+import { formatDay } from '@ella/shared/tip-log'
 import { TipButton, TipNotice } from './tip-button'
 
 interface UnsavedDaysNoticeProps {

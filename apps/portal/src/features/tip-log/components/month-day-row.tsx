@@ -2,11 +2,16 @@
 import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
+import {
+  amountToCents,
+  centsToAmount,
+  formatDay,
+  formatMoney,
+  formatWeekday,
+} from '@ella/shared/tip-log'
 import type { DayEditors } from '../hooks/use-day-editors'
 import type { TipPageData } from '../lib/tip-api'
-import { formatDay, formatWeekday } from '../lib/tip-calendar'
 import { dayRowId, goToSection } from '../lib/go-to-section'
-import { amountToCents, centsToAmount, formatMoney } from '../lib/tip-money'
 import { DayPanel } from './day-panel'
 import { FOCUS_RING } from './tip-button'
 import { TODAY_CARD_ID } from './today-card'

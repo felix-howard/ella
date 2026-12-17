@@ -2,11 +2,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { daysOfMonth, formatMoney, formatMonth, shiftMonth } from '@ella/shared/tip-log'
 import type { DayEditors } from '../hooks/use-day-editors'
 import type { TipPageState } from '../hooks/use-tip-page'
 import type { TipPageData } from '../lib/tip-api'
-import { daysOfMonth, formatMonth, shiftMonth } from '../lib/tip-calendar'
-import { formatMoney } from '../lib/tip-money'
 import { MonthDayRow } from './month-day-row'
 import { FOCUS_RING, TipButton, TipCard, TipNotice } from './tip-button'
 

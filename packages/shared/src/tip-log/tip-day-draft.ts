@@ -1,5 +1,4 @@
 /** What the tech typed for one day, before it is saved */
-import type { TipDayValues, TipEntry } from './tip-api'
 import {
   amountToCents,
   amountToInput,
@@ -9,6 +8,14 @@ import {
 } from './tip-money'
 
 export const MAX_NOTE_LENGTH = 500
+
+/** Amounts are exact decimal strings such as "45.00" */
+export interface TipDayValues {
+  cashAmount: string
+  cardAmount: string
+  isDayOff: boolean
+  note: string | null
+}
 
 export interface DayDraft {
   cash: string
@@ -20,7 +27,7 @@ export interface DayDraft {
 
 export type DraftProblem = 'EMPTY' | 'INVALID_CASH' | 'INVALID_CARD'
 
-export function toDayValues(entry: TipEntry | undefined): TipDayValues | null {
+export function toDayValues(entry: TipDayValues | undefined): TipDayValues | null {
   if (!entry) return null
   const { cashAmount, cardAmount, isDayOff, note } = entry
   return { cashAmount, cardAmount, isDayOff, note }

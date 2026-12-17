@@ -2,9 +2,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
+import { draftTotal, formatMoney, MAX_NOTE_LENGTH } from '@ella/shared/tip-log'
 import type { DayEditor } from '../hooks/use-day-editors'
-import { draftTotal, MAX_NOTE_LENGTH } from '../lib/tip-day-draft'
-import { formatMoney } from '../lib/tip-money'
 import { AmountField } from './amount-field'
 import { FOCUS_RING, TipButton, TipNotice } from './tip-button'
 

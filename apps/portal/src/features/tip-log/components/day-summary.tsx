@@ -1,8 +1,8 @@
 /** A logged day: amounts in large type and one way to change them */
 import { useTranslation } from 'react-i18next'
 import { Check, Pencil } from 'lucide-react'
+import { formatMoney } from '@ella/shared/tip-log'
 import type { TipEntry } from '../lib/tip-api'
-import { formatMoney } from '../lib/tip-money'
 import { TipButton } from './tip-button'
 
 interface DaySummaryProps {

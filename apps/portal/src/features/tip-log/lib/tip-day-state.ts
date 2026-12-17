@@ -3,16 +3,17 @@
  * needs a yes, what went wrong. Nothing here is lost when the form leaves the
  * screen; typed values stay until they are saved or cancelled.
  */
-import type { TipDayValues, TipFailure } from './tip-api'
 import {
   addDayValues,
+  type DayDraft,
   draftFromValues,
+  type DraftProblem,
   isBlankDraft,
   isSameDay,
   isUntouchedDraft,
-  type DayDraft,
-  type DraftProblem,
-} from './tip-day-draft'
+  type TipDayValues,
+} from '@ella/shared/tip-log'
+import type { TipFailure } from './tip-api'
 
 /** New values for the day, or null to empty it */
 export type DayChange = TipDayValues | null

@@ -52,6 +52,7 @@ import { clientGroupsRoute } from './routes/client-groups'
 import { agreementsStaffRoute, agreementsPublicRoute } from './routes/agreements'
 import { publicPaymentsRoute, publicQuotesRoute } from './routes/payments'
 import { tipLogPublicRoute } from './routes/tip-log/public'
+import { tipLogStaffRoute } from './routes/tip-log/staff'
 import { agreementTemplatesRoute } from './routes/agreement-templates'
 import { leadMessagesRoute } from './routes/leads/messages'
 import { activityRoute } from './routes/activity'
@@ -138,6 +139,7 @@ app.use('/agreement-templates/*', authMiddleware)
 app.use('/activity/*', authMiddleware)
 app.use('/company-vault/*', authMiddleware)
 app.use('/push/*', authMiddleware)
+app.use('/tip-logs/*', authMiddleware)
 
 // Routes (with deprecation headers for clientId-based queries)
 app.use('/clients/*', deprecationHeadersMiddleware)
@@ -172,6 +174,7 @@ app.route('/agreement-templates', agreementTemplatesRoute)
 app.route('/activity', activityRoute)
 app.route('/company-vault', companyVaultRoute)
 app.route('/push', pushRoute)
+app.route('/tip-logs', tipLogStaffRoute)
 app.route('/integrations/google-drive', googleDriveIntegrationsRoute)
 
 // OpenAPI documentation

@@ -48,6 +48,10 @@ const longest = (language: Language): TipReply[] => [
   renderTipReply(language, 'total', longMonth, longYear, '2027-12-31'),
   renderTipReply(language, 'link', longName, longUrl),
   renderTipReply(language, 'joined', longName, longUrl),
+  renderTipReply(language, 'invite', 'O'.repeat(40), longName, longUrl),
+  renderTipReply(language, 'invite', '', '', longUrl),
+  renderTipReply(language, 'newLink', longName, longUrl),
+  renderTipReply(language, 'newLink', '', longUrl),
   renderTipReply(language, 'edit', longUrl),
   renderTipReply(language, 'help'),
   renderTipReply(language, 'started'),
@@ -83,12 +87,28 @@ describe.each(['VI', 'EN'] as const)('%s texts', (language) => {
 
   it('says how to stop in the texts that start or restart a conversation', () => {
     expect(renderTipReply(language, 'joined', longName, longUrl).body).toContain('STOP')
+    expect(renderTipReply(language, 'invite', 'Ella', 'Lan', longUrl).body).toContain('STOP')
     expect(renderTipReply(language, 'started').body).toContain('STOP')
     expect(renderTipReply(language, 'unclear', 'NOT_UNDERSTOOD').body).toContain('STOP')
   })
 })
 
 describe('wording', () => {
+  it('invites in the name of the office, and shortens names before the link', () => {
+    expect(renderTipReply('VI', 'invite', 'Ella Tax', 'Lan', 'https://x.co/tips/a').body).toBe(
+      'Ella Tax moi Lan ghi tip: https://x.co/tips/a\nNhan YES: moi toi 1 tin nhac. STOP de ngung'
+    )
+    expect(renderTipReply('EN', 'invite', 'Ella Tax', 'Lan', 'https://x.co/tips/a').body).toBe(
+      "Ella Tax: Lan's tip log: https://x.co/tips/a\nReply YES for 1 text each evening. STOP to end"
+    )
+    for (const language of ['VI', 'EN'] as const) {
+      const { body } = renderTipReply(language, 'invite', 'Office '.repeat(6), longName, longUrl)
+      expect(body.startsWith('Office')).toBe(true)
+      expect(body).toContain(longUrl)
+      expect(body).toContain('YES')
+    }
+  })
+
   it('confirms a saved day with the total of the month', () => {
     expect(renderTipReply('VI', 'saved', day, values, totals('900', '340')).body).toBe(
       'Da ghi 12/17: mat $45, the $30, tong $75. Thang nay $1,240. Sai thi nhan SUA.'

@@ -1,11 +1,9 @@
 /** Shows what is recorded and what it would become, before anything is replaced or removed */
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { dayTotal, formatMoney, type TipDayValues } from '@ella/shared/tip-log'
 import type { DayEditor } from '../hooks/use-day-editors'
-import type { TipDayValues } from '../lib/tip-api'
-import { dayTotal } from '../lib/tip-day-draft'
 import type { DayQuestion } from '../lib/tip-day-state'
-import { formatMoney } from '../lib/tip-money'
 import { TipButton } from './tip-button'
 
 function ValuesLine({ label, values }: { label: string; values: TipDayValues | null }) {

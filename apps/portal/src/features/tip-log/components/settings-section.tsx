@@ -1,11 +1,11 @@
 /** Language and reminder texts */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatTime, reminderTimes } from '@ella/shared/tip-log'
 import { useSettingsChange } from '../hooks/use-settings-change'
 import type { TipPageState } from '../hooks/use-tip-page'
 import type { TipPageData } from '../lib/tip-api'
 import { goToSection } from '../lib/go-to-section'
-import { formatTime, reminderTimes } from '../lib/tip-calendar'
 import { FOCUS_RING, TipButton, TipCard, TipNotice } from './tip-button'
 import { TipLanguageSwitch, type TipLanguageSwitchProps } from './tip-language-switch'
 

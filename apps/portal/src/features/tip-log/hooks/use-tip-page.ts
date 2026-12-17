@@ -4,13 +4,13 @@
  */
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TipDayValues } from '@ella/shared/tip-log'
 import { ApiError } from '../../../lib/api-client'
 import {
   describeFailure,
   isDeadLink,
   tipApi,
   type TipDayTarget,
-  type TipDayValues,
   type TipPageData,
   type TipSettings,
 } from '../lib/tip-api'

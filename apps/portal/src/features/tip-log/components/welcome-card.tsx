@@ -1,9 +1,9 @@
 /** First visit: what this is, and whether reminder texts are welcome. Both answers are fine. */
 import { useTranslation } from 'react-i18next'
+import { formatTime } from '@ella/shared/tip-log'
 import { useSettingsChange } from '../hooks/use-settings-change'
 import type { TipPageState } from '../hooks/use-tip-page'
 import type { TipPageData } from '../lib/tip-api'
-import { formatTime } from '../lib/tip-calendar'
 import { TipButton, TipCard, TipNotice } from './tip-button'
 
 interface WelcomeCardProps {

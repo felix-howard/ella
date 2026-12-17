@@ -16,7 +16,7 @@ import {
 
 export const QUESTION_EXPIRES_AFTER_MS = 12 * 60 * 60 * 1000
 /** Menu answers are one digit */
-const MAX_OPTIONS = 9
+export const MAX_OPTIONS = 9
 const MAX_OPTION_LENGTH = 60
 
 const logSchema = z.object({

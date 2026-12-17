@@ -4,7 +4,7 @@
  *
  * Anyone holding the link sees this. Never add phone, email, client or case data.
  */
-import type { Language, TipLog } from '@ella/db'
+import type { Language, TipEntry, TipLog } from '@ella/db'
 import { prisma } from '../../lib/db'
 import {
   addDays,
@@ -27,7 +27,7 @@ export type TipReminderState =
   /** The phone said STOP: only START from that phone brings texts back */
   'STOPPED' | 'NOT_ACCEPTED' | 'PAUSED_BY_OFFICE' | 'OFF' | 'ON'
 
-interface MoneyTotals {
+export interface MoneyTotals {
   cash: string
   card: string
   total: string
@@ -61,7 +61,7 @@ export interface TipPageView {
 }
 
 const monthKey = (date: WorkDate): TipMonth => date.slice(0, 7)
-const money = ({ cash, card, total }: TipTotals): MoneyTotals => ({
+export const moneyStrings = ({ cash, card, total }: TipTotals): MoneyTotals => ({
   cash: cash.toFixed(2),
   card: card.toFixed(2),
   total: total.toFixed(2),
@@ -88,19 +88,27 @@ export async function findTipLogByToken(accessToken: string): Promise<TipLog | n
   }
 }
 
-export type TipPageResult = { status: 'OK'; view: TipPageView } | { status: 'INVALID_MONTH' }
+export type TipPageResult =
+  /** `shownRows` are the rows behind `view.entries`, for staff only */
+  { status: 'OK'; view: TipPageView; shownRows: TipEntry[] } | { status: 'INVALID_MONTH' }
 
-/** `month` defaults to the month of the day to log now */
+/**
+ * `month` defaults to the month of the day to log now. `earliestMonth` opens older
+ * months for reading; by default only those that can still be changed are shown.
+ */
 export async function loadTipPage(
   log: TipLog,
   month?: TipMonth,
-  now: Date = new Date()
+  now: Date = new Date(),
+  earliestMonth?: TipMonth
 ): Promise<TipPageResult> {
   const { organizationId, id: tipLogId, timezone } = log
   const today = localToday(now, timezone)
   const logDate = textToday(now, timezone)
   // The same limits as for saving a day
-  const firstMonth = `${yearOf(today) - 1}-01`
+  const firstEditableMonth = `${yearOf(today) - 1}-01`
+  const firstMonth =
+    earliestMonth && earliestMonth < firstEditableMonth ? earliestMonth : firstEditableMonth
   const lastMonth = monthKey(today)
   const shownMonth = month ?? monthKey(logDate)
   if (shownMonth < firstMonth || shownMonth > lastMonth) return { status: 'INVALID_MONTH' }
@@ -148,6 +156,7 @@ export async function loadTipPage(
 
   return {
     status: 'OK',
+    shownRows,
     view: {
       displayName: log.displayName,
       language: log.language,
@@ -166,7 +175,7 @@ export async function loadTipPage(
       })),
       month: {
         month: shownMonth,
-        ...money(monthTotals(rows, year, monthOf(monthStart))),
+        ...moneyStrings(monthTotals(rows, year, monthOf(monthStart))),
         missingDays: missingDays(
           shownRows,
           trackedSince > from ? trackedSince : from,
@@ -175,8 +184,8 @@ export async function loadTipPage(
       },
       year: {
         year,
-        ...money(totals),
-        months: totals.months.map((item) => ({ month: item.month, ...money(item) })),
+        ...moneyStrings(totals),
+        months: totals.months.map((item) => ({ month: item.month, ...moneyStrings(item) })),
       },
     },
   }

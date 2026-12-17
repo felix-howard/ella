@@ -14,6 +14,7 @@ import {
   groupDocumentsBatchJob,
   notifyAdminStaffChatJob,
   notifyStaffOnUploadJob,
+  processTipSmsJob,
 } from '../jobs'
 import { config } from '../lib/config'
 
@@ -27,6 +28,7 @@ export const registeredInngestFunctions = [
   groupDocumentsBatchJob,
   deleteExpiredIdentityDocsJob,
   createClientDriveStructureJob,
+  processTipSmsJob,
 ]
 
 // Security check: Production requires signing key

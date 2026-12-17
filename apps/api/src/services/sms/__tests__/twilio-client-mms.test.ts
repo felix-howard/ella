@@ -47,3 +47,26 @@ describe('twilio MMS send', () => {
     })
   })
 })
+
+describe('twilio SMS options', () => {
+  const text = { to: '+15551234567', body: 'Hello' }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('sends from the office number and retries unless told otherwise', async () => {
+    mocks.create.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ sid: 'SM1' })
+    expect((await sendSms(text)).success).toBe(true)
+    expect(mocks.create).toHaveBeenCalledTimes(2)
+    expect(mocks.create).toHaveBeenLastCalledWith(expect.objectContaining({ from: '+15550000000' }))
+  })
+
+  it('uses the given number and does not retry when retries are off', async () => {
+    mocks.create.mockRejectedValue(new Error('timeout'))
+    const result = await sendSms({ ...text, from: '+15559999999', maxRetries: 0 })
+    expect(result.success).toBe(false)
+    expect(mocks.create).toHaveBeenCalledTimes(1)
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ from: '+15559999999' }))
+  })
+})

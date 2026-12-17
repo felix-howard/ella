@@ -364,7 +364,7 @@ describe.skipIf(!databaseUrl)('tip log on Postgres', () => {
 
     it('is not missed when it arrives between reading the status and saving the log', async () => {
       const fresh = (await createClient(organizationId)).id
-      let stopping: Promise<void> = Promise.resolve()
+      let stopping: Promise<unknown> = Promise.resolve()
       await prisma.$transaction(async (tx) => {
         const current = await lockAndReadTipOptOut(tx, { organizationId, phone })
         expect(current).toBeNull()

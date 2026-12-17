@@ -35,6 +35,13 @@ export interface SendSmsOptions {
   body: string
   mediaUrl?: string[]
   statusCallback?: string
+  /** Sending number, when it is not the main office number */
+  from?: string
+  /**
+   * Extra attempts after an unknown error (default 2, none with media). Use 0 when
+   * a text must not arrive twice: after a timeout Twilio may already have sent it.
+   */
+  maxRetries?: number
 }
 
 export interface SendSmsResult {
@@ -59,7 +66,7 @@ export async function sendSms(options: SendSmsOptions): Promise<SendSmsResult> {
   }
 
   const client = getTwilioClient()
-  const maxRetries = options.mediaUrl?.length ? 0 : 2
+  const maxRetries = options.maxRetries ?? (options.mediaUrl?.length ? 0 : 2)
   let lastError: Error | null = null
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -70,7 +77,7 @@ export async function sendSms(options: SendSmsOptions): Promise<SendSmsResult> {
 
       const message = await client.messages.create({
         to: options.to,
-        from: config.twilio.phoneNumber,
+        from: options.from ?? config.twilio.phoneNumber,
         body: options.body,
         ...(options.mediaUrl?.length ? { mediaUrl: options.mediaUrl } : {}),
         statusCallback,

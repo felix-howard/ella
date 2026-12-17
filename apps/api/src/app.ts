@@ -15,7 +15,12 @@ import { docsRoute } from './routes/docs'
 import { imagesRoute } from './routes/images'
 import { messagesRoute } from './routes/messages'
 import { portalRoute } from './routes/portal'
-import { twilioWebhookRoute, clerkWebhookRoute, stripeWebhookRoute } from './routes/webhooks'
+import {
+  twilioWebhookRoute,
+  twilioTipWebhookRoute,
+  clerkWebhookRoute,
+  stripeWebhookRoute,
+} from './routes/webhooks'
 import { inngestRoute } from './routes/inngest'
 import { adminRoute } from './routes/admin'
 import { voiceRoutes } from './routes/voice'
@@ -87,6 +92,7 @@ app.route('/expense', expenseRoute) // Public Schedule C expense form
 app.route('/rental', rentalRoute) // Public Schedule E rental form
 app.route('/portal/draft', portalDraftRoute) // Public draft return viewer
 app.route('/webhooks/twilio', twilioWebhookRoute)
+app.route('/webhooks/twilio', twilioTipWebhookRoute) // Tip number: /tip-sms, /tip-status
 app.route('/webhooks/clerk', clerkWebhookRoute)
 app.route('/webhooks/stripe', stripeWebhookRoute)
 app.route('/api/inngest', inngestRoute)

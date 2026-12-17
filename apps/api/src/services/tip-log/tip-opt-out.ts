@@ -15,9 +15,9 @@ interface TipPhone {
   phone: string
 }
 
-/** No more tip texts to this phone. Keeps the first time when repeated. */
-export async function recordTipOptOut({ organizationId, phone }: TipPhone): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+/** No more tip texts to this phone. Keeps and returns the first time when repeated. */
+export async function recordTipOptOut({ organizationId, phone }: TipPhone): Promise<Date> {
+  return prisma.$transaction(async (tx) => {
     await lockTipPhone(tx, organizationId, phone)
     const { optedOutAt } = await tx.tipPhoneOptOut.upsert({
       where: { organizationId_phone: { organizationId, phone } },
@@ -25,6 +25,7 @@ export async function recordTipOptOut({ organizationId, phone }: TipPhone): Prom
       update: {},
     })
     await tx.tipLog.updateMany({ where: { organizationId, phone }, data: { optedOutAt } })
+    return optedOutAt
   })
 }
 

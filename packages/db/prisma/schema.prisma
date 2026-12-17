@@ -547,6 +547,8 @@ model Staff {
   createdPaymentTemplates              PaymentTemplate[]                     @relation("PaymentTemplateCreatedBy")
   connectedGoogleDriveAccounts         GoogleDriveConnection[]               @relation("GoogleDriveConnectionConnectedBy")
   createdClientDriveFolders            ClientDriveFolder[]                   @relation("ClientDriveFolderCreatedBy")
+  tipEntryRevisions                    TipEntryRevision[]
+  lockedTipYears                       TipYear[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -778,6 +780,9 @@ model Organization {
   firmEmail       String?
   firmWebsite     String?
 
+  // Dedicated Twilio number (E.164) that receives daily tip texts, kept apart from the client inbox
+  tipPhoneNumber String? @unique
+
   staff                                Staff[]
   staffFiles                           StaffFile[]
   staffPaymentInfos                    StaffPaymentInfo[]
@@ -801,6 +806,11 @@ model Organization {
   googleDriveConnection                GoogleDriveConnection?
   clientDriveFolders                   ClientDriveFolder[]
   clientDriveFolderNodes               ClientDriveFolderNode[]
+  tipLogs                              TipLog[]
+  tipEntries                           TipEntry[]
+  tipSmsMessages                       TipSmsMessage[]
+  tipSmsSessions                       TipSmsSession[]
+  tipPhoneOptOuts                      TipPhoneOptOut[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -914,6 +924,7 @@ model Client {
   driveFolder              ClientDriveFolder?      @relation("ClientDriveFolderOwner")
   ownedDriveFolderNodes    ClientDriveFolderNode[] @relation("ClientDriveFolderNodeOwner")
   businessDriveFolderNodes ClientDriveFolderNode[] @relation("ClientDriveFolderNodeBusiness")
+  tipLog                   TipLog?
 
   createdById String?
   createdBy   Staff?  @relation("CreatedClients", fields: [createdById], references: [id], onDelete: SetNull)
@@ -2508,4 +2519,216 @@ model FilingBatch {
   @@index([clientId])
   @@index([status])
   @@index([taxbanditsSubmissionId])
+}
+
+// ============================================
+// Tip log: daily tips recorded by text, personal link or staff
+// ============================================
+
+enum TipLogStatus {
+  INVITED
+  ACTIVE
+  PAUSED
+}
+
+// Where a tip write or a consent came from
+enum TipSource {
+  SMS
+  PORTAL
+  STAFF
+}
+
+enum TipReminderKind {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model TipLog {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clientId        String       @unique
+  client          Client       @relation(fields: [clientId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  phone           String // E.164. Not unique: couples share phones
+  displayName     String       @db.VarChar(120)
+  language        Language     @default(VI)
+  timezone        String       @db.VarChar(64) // IANA name, e.g. America/Chicago
+  reminderTime    String       @default("20:30") @db.VarChar(5) // HH:MM in the tech's timezone
+  reminderEnabled Boolean      @default(true)
+  status          TipLogStatus @default(INVITED)
+  consentAt       DateTime? // When the tech agreed to recurring texts
+  consentSource   TipSource?
+  optedOutAt      DateTime? // Copy of TipPhoneOptOut for this phone, kept in step by the tip-opt-out service
+  accessToken     String       @unique
+
+  workplaces  TipWorkplace[]
+  entries     TipEntry[]
+  revisions   TipEntryRevision[]
+  smsMessages TipSmsMessage[]
+  reminders   TipReminder[]
+  years       TipYear[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([clientId, organizationId])
+  @@unique([id, organizationId])
+  @@index([organizationId, phone])
+}
+
+/// At most one default workplace per tip log, enforced by the partial unique
+/// index "TipWorkplace_tipLogId_default_key" (see the migration; Prisma cannot express it).
+model TipWorkplace {
+  id        String   @id @default(cuid())
+  tipLogId  String
+  tipLog    TipLog   @relation(fields: [tipLogId], references: [id], onDelete: Cascade)
+  name      String?  @db.VarChar(120) // Null until someone names the salon
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  entries TipEntry[]
+
+  @@unique([id, tipLogId])
+  @@index([tipLogId])
+}
+
+model TipEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tipLogId       String
+  tipLog         TipLog       @relation(fields: [tipLogId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  workplaceId    String
+  // NoAction: a workplace that still has tips cannot be deleted on its own
+  workplace      TipWorkplace @relation(fields: [workplaceId, tipLogId], references: [id, tipLogId], onDelete: NoAction)
+  workDate       DateTime     @db.Date // Calendar date in the tech's timezone
+  cashAmount     Decimal      @default(0) @db.Decimal(10, 2)
+  cardAmount     Decimal      @default(0) @db.Decimal(10, 2)
+  isDayOff       Boolean      @default(false)
+  note           String?      @db.VarChar(500)
+  source         TipSource // Where the latest values came from
+  firstLoggedAt  DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([workplaceId, workDate])
+  @@index([tipLogId, workDate])
+  @@index([organizationId])
+}
+
+/// Append-only history. Carries its own log, workplace and date, and has no
+/// foreign key to the entry, so it outlives a deleted entry.
+model TipEntryRevision {
+  id           String         @id @default(cuid())
+  tipLogId     String
+  tipLog       TipLog         @relation(fields: [tipLogId], references: [id], onDelete: Cascade)
+  entryId      String
+  workplaceId  String
+  workDate     DateTime       @db.Date
+  before       Json? // Null when the entry was created
+  after        Json? // Null when the entry was deleted
+  source       TipSource
+  reason       String?        @db.VarChar(500) // Why staff corrected the entry
+  actorStaffId String?
+  actorStaff   Staff?         @relation(fields: [actorStaffId], references: [id], onDelete: SetNull)
+  smsMessageId String?        @unique // One text changes tips at most once
+  smsMessage   TipSmsMessage? @relation(fields: [smsMessageId], references: [id], onDelete: SetNull)
+  createdAt    DateTime       @default(now())
+
+  @@index([entryId, createdAt])
+  @@index([tipLogId, workDate])
+  @@index([actorStaffId])
+}
+
+model TipSmsMessage {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tipLogId       String?
+  tipLog         TipLog?          @relation(fields: [tipLogId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  direction      MessageDirection
+  phone          String // The other party, E.164
+  body           String           @db.Text
+  twilioSid      String?          @unique
+  twilioStatus   String?
+  processedAt    DateTime? // Null while an inbound text still waits to be handled
+  result         Json?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  revision TipEntryRevision?
+
+  @@index([organizationId, phone, createdAt])
+  @@index([tipLogId])
+  @@index([direction, processedAt, createdAt])
+}
+
+model TipSmsSession {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phone          String
+  pending        Json? // The question waiting for an answer
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, phone])
+}
+
+/// STOP belongs to a phone number, not to a person: it holds for everyone who
+/// shares the phone and survives phone changes. The row is removed by START.
+model TipPhoneOptOut {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phone          String // E.164
+  optedOutAt     DateTime
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, phone])
+}
+
+model TipReminder {
+  id        String          @id @default(cuid())
+  tipLogId  String
+  tipLog    TipLog          @relation(fields: [tipLogId], references: [id], onDelete: Cascade)
+  localDate DateTime        @db.Date
+  kind      TipReminderKind
+  sentAt    DateTime? // Null when reserved but not sent
+  twilioSid String?
+  createdAt DateTime        @default(now())
+
+  @@unique([tipLogId, localDate, kind])
+  @@index([twilioSid])
+}
+
+model TipYear {
+  id       String @id @default(cuid())
+  tipLogId String
+  tipLog   TipLog @relation(fields: [tipLogId], references: [id], onDelete: Cascade)
+  year     Int
+
+  signedName        String?
+  signaturePngKey   String? // Private R2 key
+  signedAt          DateTime?
+  signerIpAddress   String?
+  signerUserAgent   String?
+  signedCashTotal   Decimal?  @db.Decimal(12, 2)
+  signedCardTotal   Decimal?  @db.Decimal(12, 2)
+  signedEntriesHash String?
+
+  lockedAt   DateTime?
+  lockedById String?
+  lockedBy   Staff?    @relation(fields: [lockedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tipLogId, year])
+  @@index([lockedById])
 }

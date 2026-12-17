@@ -10,6 +10,7 @@ export const ACTIVITY_CATEGORIES = {
   AGREEMENT: 'AGREEMENT',
   UPLOAD_LINK: 'UPLOAD_LINK',
   COMPANY_VAULT: 'COMPANY_VAULT',
+  TIP_LOG: 'TIP_LOG',
   AUTH: 'AUTH',
   SYSTEM: 'SYSTEM',
 } as const
@@ -30,6 +31,7 @@ export const ACTIVITY_TARGET_TYPES = {
   ORGANIZATION: 'ORGANIZATION',
   AGREEMENT: 'AGREEMENT',
   COMPANY_VAULT_CREDENTIAL: 'COMPANY_VAULT_CREDENTIAL',
+  TIP_LOG: 'TIP_LOG',
   LEAD: 'LEAD',
   TEMPLATE: 'TEMPLATE',
   CHECKLIST_ITEM: 'CHECKLIST_ITEM',
@@ -135,6 +137,17 @@ export const ACTIVITY_ACTIONS = {
     UPDATED: 'company_vault.updated',
     REORDERED: 'company_vault.reordered',
     DELETED: 'company_vault.deleted',
+  },
+  TIP_LOG: {
+    ENROLLED: 'tip_log.enrolled',
+    SETTINGS_UPDATED: 'tip_log.settings_updated',
+    PHONE_CHANGED: 'tip_log.phone_changed',
+    LINK_ROTATED: 'tip_log.link_rotated',
+    ACCEPTED: 'tip_log.accepted',
+    PAUSED: 'tip_log.paused',
+    RESUMED: 'tip_log.resumed',
+    ENTRY_CORRECTED: 'tip_log.entry_corrected',
+    ENTRY_DELETED: 'tip_log.entry_deleted',
   },
   AUTH: {
     LOGIN_ACCEPTED: 'auth.login_accepted',

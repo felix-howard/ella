@@ -57,17 +57,6 @@ describe('client detail tab availability', () => {
 
     expect(tabs).not.toContain('agreements')
   })
-
-  it('shows tips for individual clients only, to every staff member', () => {
-    expect(getAvailableTabIds({ clientType: 'INDIVIDUAL' }, noManagementFlags)).toContain('tips')
-    expect(
-      getAvailableTabIds(
-        { clientType: 'BUSINESS', businessType: 'SOLE_PROPRIETORSHIP' },
-        fullManagementFlags,
-      ),
-    ).not.toContain('tips')
-    expect(parseClientDetailSearch({ tab: 'tips' })).toEqual({ tab: 'tips' })
-  })
 })
 
 describe('client detail search parsing', () => {

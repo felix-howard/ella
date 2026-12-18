@@ -17,7 +17,6 @@ export type NavItemPath =
   | '/'
   | '/clients'
   | '/messages'
-  | '/tip-logs'
   | '/lead-messages'
   | '/leads'
   | '/pricing-calculator'

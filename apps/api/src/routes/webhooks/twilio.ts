@@ -38,8 +38,6 @@ import {
   publishMessageEventFromConversation,
   publishMessageEventFromLead,
 } from '../../services/realtime/message-publisher'
-import { findTipOrganization, receiveTipSms } from '../../services/tip-log/tip-sms-inbox'
-import { getWebhookRequestUrl } from './twilio-signed-request'
 
 const twilioWebhookRoute = new Hono()
 
@@ -91,6 +89,11 @@ function buildIncomingPhoneCandidates(e164Phone: string): string[] {
   }
 
   return Array.from(candidates)
+}
+
+function getWebhookRequestUrl(c: Context, forwardedProto: string, forwardedHost: string): string {
+  const requestUrl = new URL(c.req.url)
+  return `${forwardedProto}://${forwardedHost}${requestUrl.pathname}${requestUrl.search}`
 }
 
 function buildVoiceWebhookUrl(path: string, calledNumber?: string): string {
@@ -315,21 +318,12 @@ twilioWebhookRoute.post('/sms', async (c) => {
     MediaContentType9: formData.MediaContentType9 as string | undefined,
   }
 
+  const numMedia = parseInt(incomingMsg.NumMedia || '0', 10)
+  console.log(
+    `[Twilio Webhook] Incoming SMS from ${incomingMsg.From}${numMedia > 0 ? ` with ${numMedia} media` : ''}`
+  )
+
   try {
-    // A tip number set up with this URL by mistake must not create clients in the inbox
-    const tipOrganization = await findTipOrganization(incomingMsg.To)
-    if (tipOrganization) {
-      await receiveTipSms(tipOrganization, formData)
-      return c.text(generateTwimlResponse(), 200, {
-        'Content-Type': 'application/xml',
-      })
-    }
-
-    const numMedia = parseInt(incomingMsg.NumMedia || '0', 10)
-    console.log(
-      `[Twilio Webhook] Incoming SMS from ${incomingMsg.From}${numMedia > 0 ? ` with ${numMedia} media` : ''}`
-    )
-
     const result = await processIncomingMessage(incomingMsg)
 
     if (!result.success) {

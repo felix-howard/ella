@@ -781,6 +781,7 @@ model Organization {
   firmEmail       String?
   firmWebsite     String?
 
+  // REMOVED FEATURE: Tip Log is gone from the app; nothing reads or writes this column.
   // Dedicated Twilio number (E.164) that receives daily tip texts, kept apart from the client inbox
   tipPhoneNumber String? @unique
 
@@ -2523,6 +2524,9 @@ model FilingBatch {
   @@index([taxbanditsSubmissionId])
 }
 
+// REMOVED FEATURE. Tip Log was taken out of the app in December 2026. No code reads or
+// writes these tables, enums, relation fields or Organization.tipPhoneNumber. They stay
+// until a later migration drops them, because the schema must match the applied migrations.
 // ============================================
 // Tip log: daily tips recorded by text, personal link or staff
 // ============================================

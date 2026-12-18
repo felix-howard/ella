@@ -1,19 +1,27 @@
 /**
- * Finding a returning client by phone on a real Postgres. Runs only with
- * TIP_LOG_TEST_DATABASE_URL; how to set that up is explained in
- * services/tip-log/__tests__/tip-log-database.test.ts.
+ * Finding a returning client by phone on a real Postgres: the owner is found by
+ * their own phone, never by the phone of their company. A mocked client cannot
+ * prove the SQL filter. Skipped unless LOCAL_TEST_DATABASE_URL is set; the URL
+ * must point at this computer (localhost), never at a shared database:
+ *
+ *   createdb ella_local_test
+ *   cd packages/db && DATABASE_URL=$URL DIRECT_DATABASE_URL=$URL pnpm exec prisma migrate deploy
+ *   cd apps/api && LOCAL_TEST_DATABASE_URL=$URL pnpm exec vitest run src/routes/clients/__tests__/client-phone-lookup-database.test.ts
+ *
+ * with URL=postgresql://localhost:5432/ella_local_test. The test creates its own
+ * organization; nothing existing is read or changed.
  */
 import { randomInt, randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-const databaseUrl = process.env.TIP_LOG_TEST_DATABASE_URL
+const databaseUrl = process.env.LOCAL_TEST_DATABASE_URL
 
 vi.mock('../../../lib/db', async () => {
-  const url = process.env.TIP_LOG_TEST_DATABASE_URL
+  const url = process.env.LOCAL_TEST_DATABASE_URL
   if (!url) return { prisma: {} }
   if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) {
-    throw new Error('TIP_LOG_TEST_DATABASE_URL must point at this computer')
+    throw new Error('LOCAL_TEST_DATABASE_URL must point at this computer')
   }
   const { PrismaClient } = await import('@ella/db')
   return { prisma: new PrismaClient({ datasourceUrl: url }) }

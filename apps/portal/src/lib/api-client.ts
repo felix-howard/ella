@@ -5,7 +5,7 @@
  */
 import i18n from './i18n'
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
 
 export class ApiError extends Error {
   constructor(
@@ -93,26 +93,9 @@ function getErrorDocumentLabel(data: unknown): string | undefined {
   return undefined
 }
 
-function getErrorDetails(data: unknown): unknown {
-  return data && typeof data === 'object' && 'details' in data ? data.details : undefined
-}
-
 // Exported for sibling API modules (e.g. payment-api.ts) so they share the
 // same error mapping without growing this file further.
-export function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  return requestAs(path, options, (response) => response.json() as Promise<T>)
-}
-
-/** Same errors as `request`, for answers that are a file */
-export function requestBlob(path: string, options: RequestInit = {}): Promise<Blob> {
-  return requestAs(path, options, (response) => response.blob())
-}
-
-async function requestAs<T>(
-  path: string,
-  options: RequestInit,
-  read: (response: Response) => Promise<T>
-): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${path}`
 
   try {
@@ -130,8 +113,9 @@ async function requestAs<T>(
       throw new ApiError(429, errInfo.code, getApiErrorMessage(errInfo.code, 429))
     }
 
+    const data = await response.json()
+
     if (!response.ok) {
-      const data = await response.json()
       // Check for known error status codes
       const errInfo = ERROR_CODES[response.status]
       if (errInfo) {
@@ -146,12 +130,11 @@ async function requestAs<T>(
         response.status,
         code,
         getApiErrorMessage(code, response.status),
-        getErrorDocumentLabel(data),
-        getErrorDetails(data)
+        getErrorDocumentLabel(data)
       )
     }
 
-    return await read(response)
+    return data as T
   } catch (error) {
     if (error instanceof ApiError) throw error
     throw new ApiError(0, 'NETWORK_ERROR', getApiErrorMessage('NETWORK_ERROR', 0))

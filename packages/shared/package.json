@@ -26,10 +26,6 @@
       "types": "./src/pricing/index.ts",
       "default": "./src/pricing/index.ts"
     },
-    "./tip-log": {
-      "types": "./src/tip-log/index.ts",
-      "default": "./src/tip-log/index.ts"
-    },
     "./utils/computed-status": {
       "types": "./src/utils/computed-status.ts",
       "default": "./src/utils/computed-status.ts"

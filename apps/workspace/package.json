@@ -34,7 +34,6 @@
     "jszip": "^3.10.1",
     "libphonenumber-js": "^1.12.37",
     "lucide-react": "^0.468.0",
-    "qrcode-generator": "^2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hot-toast": "^2.6.0",

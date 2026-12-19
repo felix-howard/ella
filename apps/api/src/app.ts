@@ -6,7 +6,6 @@ import { errorHandler } from './middleware/error-handler'
 import { clerkMiddleware, authMiddleware } from './middleware/auth'
 import { deprecationHeadersMiddleware } from './middleware/deprecation'
 import { config } from './lib/config'
-import { printRequestLog } from './lib/request-log'
 import { healthRoute } from './routes/health'
 import { clientsRoute } from './routes/clients'
 import { casesRoute } from './routes/cases'
@@ -16,12 +15,7 @@ import { docsRoute } from './routes/docs'
 import { imagesRoute } from './routes/images'
 import { messagesRoute } from './routes/messages'
 import { portalRoute } from './routes/portal'
-import {
-  twilioWebhookRoute,
-  twilioTipWebhookRoute,
-  clerkWebhookRoute,
-  stripeWebhookRoute,
-} from './routes/webhooks'
+import { twilioWebhookRoute, clerkWebhookRoute, stripeWebhookRoute } from './routes/webhooks'
 import { inngestRoute } from './routes/inngest'
 import { adminRoute } from './routes/admin'
 import { voiceRoutes } from './routes/voice'
@@ -51,8 +45,6 @@ import { campaignsRoute } from './routes/campaigns'
 import { clientGroupsRoute } from './routes/client-groups'
 import { agreementsStaffRoute, agreementsPublicRoute } from './routes/agreements'
 import { publicPaymentsRoute, publicQuotesRoute } from './routes/payments'
-import { tipLogPublicRoute } from './routes/tip-log/public'
-import { tipLogStaffRoute } from './routes/tip-log/staff'
 import { agreementTemplatesRoute } from './routes/agreement-templates'
 import { leadMessagesRoute } from './routes/leads/messages'
 import { activityRoute } from './routes/activity'
@@ -69,7 +61,7 @@ const app = new OpenAPIHono()
 app.onError(errorHandler)
 
 // Middleware
-app.use('*', logger(printRequestLog))
+app.use('*', logger())
 app.use(
   '*',
   cors({
@@ -95,7 +87,6 @@ app.route('/expense', expenseRoute) // Public Schedule C expense form
 app.route('/rental', rentalRoute) // Public Schedule E rental form
 app.route('/portal/draft', portalDraftRoute) // Public draft return viewer
 app.route('/webhooks/twilio', twilioWebhookRoute)
-app.route('/webhooks/twilio', twilioTipWebhookRoute) // Tip number: /tip-sms, /tip-status
 app.route('/webhooks/clerk', clerkWebhookRoute)
 app.route('/webhooks/stripe', stripeWebhookRoute)
 app.route('/api/inngest', inngestRoute)
@@ -108,7 +99,6 @@ app.route('/public/agreements', agreementsPublicRoute) // Public signing endpoin
 app.route('/public/nda', agreementsPublicRoute) // Alias retained for back-compat with existing customer SMS links
 app.route('/public/pay', publicPaymentsRoute) // Public deposit payment endpoints (payToken-based, no auth)
 app.route('/public/quote', publicQuotesRoute) // Public sent pricing-quote pay endpoints (payToken-based, no auth)
-app.route('/public/tips', tipLogPublicRoute) // Personal tip page of a nail tech (token-based, no auth)
 app.route('/contractor-intake', contractorIntakeRoute)
 app.route('/billing', billingRoute)
 app.route('/coupons', couponsRoute) // Coupon CRUD + Stripe sync (auth+requireAdminOrManager, org-scoped)
@@ -139,7 +129,6 @@ app.use('/agreement-templates/*', authMiddleware)
 app.use('/activity/*', authMiddleware)
 app.use('/company-vault/*', authMiddleware)
 app.use('/push/*', authMiddleware)
-app.use('/tip-logs/*', authMiddleware)
 
 // Routes (with deprecation headers for clientId-based queries)
 app.use('/clients/*', deprecationHeadersMiddleware)
@@ -174,7 +163,6 @@ app.route('/agreement-templates', agreementTemplatesRoute)
 app.route('/activity', activityRoute)
 app.route('/company-vault', companyVaultRoute)
 app.route('/push', pushRoute)
-app.route('/tip-logs', tipLogStaffRoute)
 app.route('/integrations/google-drive', googleDriveIntegrationsRoute)
 
 // OpenAPI documentation

@@ -418,7 +418,6 @@ interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>
   timeout?: number
   retries?: number // Number of retries (0 = no retry)
-  responseType?: 'json' | 'blob' // 'blob' for an answer that is a file; errors are JSON either way
 }
 
 // Check if error is retryable (network errors, 5xx, 429)
@@ -446,12 +445,7 @@ function buildUrl(path: string, params?: Record<string, string | number | boolea
 }
 
 // Single request attempt with timeout
-async function attemptRequest<T>(
-  url: string,
-  fetchOptions: RequestInit,
-  timeout: number,
-  responseType: RequestOptions['responseType']
-): Promise<T> {
+async function attemptRequest<T>(url: string, fetchOptions: RequestInit, timeout: number): Promise<T> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
 
@@ -467,7 +461,6 @@ async function attemptRequest<T>(
       signal: controller.signal,
       headers,
     })
-    if (responseType === 'blob' && response.ok) return (await response.blob()) as T
 
     let data: unknown
     try {
@@ -544,8 +537,8 @@ export async function fetchMediaBlobUrl(relativePath: string): Promise<string> {
 }
 
 // Core fetch wrapper with error handling, timeout, and retry logic
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { params, timeout = DEFAULT_TIMEOUT, retries = MAX_RETRIES, responseType, ...fetchOptions } = options
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { params, timeout = DEFAULT_TIMEOUT, retries = MAX_RETRIES, ...fetchOptions } = options
   const url = buildUrl(path, params)
 
   // Get auth token if available
@@ -568,7 +561,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      return await attemptRequest<T>(url, { ...fetchOptions, headers: headersWithAuth }, timeout, responseType)
+      return await attemptRequest<T>(url, { ...fetchOptions, headers: headersWithAuth }, timeout)
     } catch (error) {
       lastError = error instanceof ApiError ? error : new ApiError(0, 'UNKNOWN', 'Unknown error')
 
@@ -589,7 +582,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const freshToken = await getAuthToken()
     if (freshToken) {
       headersWithAuth['Authorization'] = `Bearer ${freshToken}`
-      return await attemptRequest<T>(url, { ...fetchOptions, headers: headersWithAuth }, timeout, responseType)
+      return await attemptRequest<T>(url, { ...fetchOptions, headers: headersWithAuth }, timeout)
     }
   }
 
@@ -3296,7 +3289,6 @@ export type ActivityCategory =
   | 'TEAM'
   | 'LEAD'
   | 'UPLOAD_LINK'
-  | 'TIP_LOG'
   | 'AUTH'
   | 'SYSTEM'
 
@@ -4642,8 +4634,6 @@ export interface OrgSettings {
   twilioInboundNumber: string | null
   firmEmail: string | null
   firmWebsite: string | null
-  /** Number the techs text their tips to; null until the office has one */
-  tipPhoneNumber: string | null
 }
 
 export type OrgSettingsUpdateInput = Partial<

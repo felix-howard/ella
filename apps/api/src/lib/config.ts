@@ -154,12 +154,6 @@ export const config = {
     reminderCron: process.env.REMINDER_CRON || '0 2 * * *', // 2 AM UTC = 9 PM EST
   },
 
-  // Tip log
-  tipLog: {
-    // Evening reminders text real people; off until explicitly switched on
-    remindersEnabled: process.env.TIP_LOG_REMINDERS_ENABLED === 'true',
-  },
-
   // Inngest Configuration
   // Note: signingKey REQUIRED in production for security
   inngest: {

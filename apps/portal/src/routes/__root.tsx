@@ -2,7 +2,7 @@
  * Portal Root Layout
  * Mobile-first minimal layout for client document upload
  */
-import { createRootRoute, Outlet, useRouterState } from '@tanstack/react-router'
+import { createRootRoute, Outlet } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '../components/error-boundary'
 import { ToastContainer } from '../components/toast-container'
@@ -33,13 +33,9 @@ function LanguageToggle() {
 }
 
 function PortalLayout() {
-  // The tip page has its own language switch: there it also sets the language of the texts
-  const hasOwnLanguageSwitch = useRouterState({
-    select: (state) => state.location.pathname.startsWith('/tips/'),
-  })
   return (
     <div className="min-h-dvh bg-[radial-gradient(circle_at_20%_0%,rgba(16,185,129,0.10),transparent_30%),linear-gradient(180deg,#F8FBFD_0%,#EEF3F8_45%,#EAF0F6_100%)]">
-      {!hasOwnLanguageSwitch && <LanguageToggle />}
+      <LanguageToggle />
       <div className="mx-auto min-h-dvh max-w-5xl flex flex-col px-4 sm:px-6 lg:px-8">
         <ErrorBoundary>
           <Outlet />

@@ -25,7 +25,6 @@ describe('portal API client', () => {
             error: 'AGREEMENT_VOIDED',
             message: 'Agreement has been revoked',
             documentLabel: 'Engagement Letter',
-            details: { voidedAt: '2027-01-05' },
           }),
           {
             status: 409,
@@ -39,7 +38,6 @@ describe('portal API client', () => {
       status: 409,
       code: 'AGREEMENT_VOIDED',
       documentLabel: 'Engagement Letter',
-      details: { voidedAt: '2027-01-05' },
     } satisfies Partial<ApiError>)
   })
 })

@@ -11,7 +11,7 @@ describe('getSidebarNavItems', () => {
       (item) => item.path
     )
 
-    expect(paths).toEqual(['/', '/clients', '/messages', '/tip-logs', '/company-vault', '/team', '/settings'])
+    expect(paths).toEqual(['/', '/clients', '/messages', '/company-vault', '/team', '/settings'])
     expect(paths).not.toContain('/pricing-calculator')
   })
 
@@ -28,7 +28,6 @@ describe('getSidebarNavItems', () => {
       '/',
       '/clients',
       '/messages',
-      '/tip-logs',
       '/leads',
       '/lead-messages',
       '/company-vault',
@@ -52,7 +51,6 @@ describe('getSidebarNavItems', () => {
       '/',
       '/clients',
       '/messages',
-      '/tip-logs',
       '/leads',
       '/lead-messages',
       '/pricing-calculator',

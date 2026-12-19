@@ -110,11 +110,6 @@ export interface GenerateContentOptions {
   preferredModels?: string[]
 }
 
-export interface GenerateJsonOptions {
-  /** Keeps the response out of the logs when it may repeat someone's private words */
-  isPrivate?: boolean
-}
-
 /**
  * Image data for Gemini vision
  */
@@ -192,10 +187,7 @@ export function imageBufferToPart(buffer: Buffer, mimeType: string): Part {
  * Parse JSON from Gemini text response
  * Handles markdown code blocks and raw JSON
  */
-export function parseJsonResponse<T>(
-  text: string,
-  { isPrivate = false }: GenerateJsonOptions = {}
-): T | null {
+export function parseJsonResponse<T>(text: string): T | null {
   try {
     // Remove markdown code blocks if present
     let cleaned = text.trim()
@@ -209,7 +201,7 @@ export function parseJsonResponse<T>(
     return JSON.parse(cleaned) as T
   } catch {
     // Log truncated response to help debug issues
-    const preview = isPrivate ? '[hidden]' : text.substring(0, 200)
+    const preview = text.substring(0, 200)
     console.error(`[Gemini] Failed to parse JSON response. Length: ${text.length}, Preview: ${preview}`)
     return null
   }
@@ -331,8 +323,7 @@ export async function generateContent(
  */
 export async function generateJsonContent<T>(
   prompt: string,
-  image?: ImageData,
-  options: GenerateJsonOptions = {}
+  image?: ImageData
 ): Promise<GeminiResponse<T>> {
   const result = await generateContent(prompt, image)
 
@@ -344,7 +335,7 @@ export async function generateJsonContent<T>(
     }
   }
 
-  const parsed = parseJsonResponse<T>(result.data, options)
+  const parsed = parseJsonResponse<T>(result.data)
   if (!parsed) {
     return {
       success: false,

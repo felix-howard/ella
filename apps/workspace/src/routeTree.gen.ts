@@ -19,7 +19,6 @@ import { Route as CompanyVaultRouteImport } from './routes/company-vault'
 import { Route as AutoLoginRouteImport } from './routes/auto-login'
 import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as TipLogsIndexRouteImport } from './routes/tip-logs/index'
 import { Route as TeamIndexRouteImport } from './routes/team/index'
 import { Route as MessagesIndexRouteImport } from './routes/messages/index'
 import { Route as LeadsIndexRouteImport } from './routes/leads/index'
@@ -83,11 +82,6 @@ const AcceptInvitationRoute = AcceptInvitationRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TipLogsIndexRoute = TipLogsIndexRouteImport.update({
-  id: '/tip-logs/',
-  path: '/tip-logs/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamIndexRoute = TeamIndexRouteImport.update({
@@ -183,7 +177,6 @@ export interface FileRoutesByFullPath {
   '/leads': typeof LeadsIndexRoute
   '/messages/': typeof MessagesIndexRoute
   '/team/': typeof TeamIndexRoute
-  '/tip-logs': typeof TipLogsIndexRoute
   '/cases/$caseId/entry': typeof CasesCaseIdEntryRoute
   '/cases/$caseId/messages': typeof CasesCaseIdMessagesRoute
   '/team/profile/$staffId': typeof TeamProfileStaffIdRoute
@@ -207,7 +200,6 @@ export interface FileRoutesByTo {
   '/leads': typeof LeadsIndexRoute
   '/messages': typeof MessagesIndexRoute
   '/team': typeof TeamIndexRoute
-  '/tip-logs': typeof TipLogsIndexRoute
   '/cases/$caseId/entry': typeof CasesCaseIdEntryRoute
   '/cases/$caseId/messages': typeof CasesCaseIdMessagesRoute
   '/team/profile/$staffId': typeof TeamProfileStaffIdRoute
@@ -235,7 +227,6 @@ export interface FileRoutesById {
   '/leads/': typeof LeadsIndexRoute
   '/messages/': typeof MessagesIndexRoute
   '/team/': typeof TeamIndexRoute
-  '/tip-logs/': typeof TipLogsIndexRoute
   '/cases/$caseId/entry': typeof CasesCaseIdEntryRoute
   '/cases/$caseId/messages': typeof CasesCaseIdMessagesRoute
   '/team/profile/$staffId': typeof TeamProfileStaffIdRoute
@@ -264,7 +255,6 @@ export interface FileRouteTypes {
     | '/leads'
     | '/messages/'
     | '/team/'
-    | '/tip-logs'
     | '/cases/$caseId/entry'
     | '/cases/$caseId/messages'
     | '/team/profile/$staffId'
@@ -288,7 +278,6 @@ export interface FileRouteTypes {
     | '/leads'
     | '/messages'
     | '/team'
-    | '/tip-logs'
     | '/cases/$caseId/entry'
     | '/cases/$caseId/messages'
     | '/team/profile/$staffId'
@@ -315,7 +304,6 @@ export interface FileRouteTypes {
     | '/leads/'
     | '/messages/'
     | '/team/'
-    | '/tip-logs/'
     | '/cases/$caseId/entry'
     | '/cases/$caseId/messages'
     | '/team/profile/$staffId'
@@ -338,7 +326,6 @@ export interface RootRouteChildren {
   ActionsIndexRoute: typeof ActionsIndexRoute
   ClientsIndexRoute: typeof ClientsIndexRoute
   LeadsIndexRoute: typeof LeadsIndexRoute
-  TipLogsIndexRoute: typeof TipLogsIndexRoute
   CasesCaseIdEntryRoute: typeof CasesCaseIdEntryRoute
   CasesCaseIdMessagesRoute: typeof CasesCaseIdMessagesRoute
 }
@@ -413,13 +400,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tip-logs/': {
-      id: '/tip-logs/'
-      path: '/tip-logs'
-      fullPath: '/tip-logs'
-      preLoaderRoute: typeof TipLogsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/team/': {
@@ -580,7 +560,6 @@ const rootRouteChildren: RootRouteChildren = {
   ActionsIndexRoute: ActionsIndexRoute,
   ClientsIndexRoute: ClientsIndexRoute,
   LeadsIndexRoute: LeadsIndexRoute,
-  TipLogsIndexRoute: TipLogsIndexRoute,
   CasesCaseIdEntryRoute: CasesCaseIdEntryRoute,
   CasesCaseIdMessagesRoute: CasesCaseIdMessagesRoute,
 }

@@ -151,6 +151,16 @@ describe('ActivityTimeline', () => {
     expect(markup).not.toContain('activity.actor.CLIENT_PORTAL')
   })
 
+  it('still renders a stored row whose category the app no longer knows, with the system icon', () => {
+    // Older activity rows can carry a category that was later removed from the app
+    const item = activity({ category: 'RETIRED_CATEGORY' as ActivityTimelineItem['category'], summary: 'Old row' })
+    const markup = renderToStaticMarkup(<ActivityRow item={item} />)
+
+    expect(markup).toContain('Old row')
+    expect(markup).toContain('activity.category.RETIRED_CATEGORY')
+    expect(markup).toContain('text-muted-foreground bg-muted border-border')
+  })
+
   it('uses recent activity query mode', () => {
     const markup = renderToStaticMarkup(<ActivityTimeline scope="recent" />)
 

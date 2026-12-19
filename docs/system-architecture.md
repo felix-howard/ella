@@ -505,8 +505,6 @@ Ella employs a layered, monorepo-based architecture prioritizing modularity, typ
 - `POST /webhooks/twilio/voice/dial-complete` - Twilio dial completion (after ring timeout). Returns missed-call/no-staff hangup TwiML when unanswered
 - `POST /webhooks/twilio/voice/voicemail-recording` - Twilio voicemail recording completion. Creates voicemail message for known/unknown callers, increments conversation.unreadCount
 - `POST /webhooks/twilio/voice/inbound-recording` - Twilio inbound call recording completion. Stores recording URL + duration for answered inbound calls
-- `POST /webhooks/twilio/tip-sms` - Text to an organization's tip number. Signature checked; stores a `TipSmsMessage` and sends Inngest event `tip-sms/received`. Answers with empty TwiML; the reply is sent by the job. Separate from `/webhooks/twilio/sms`. See [Tip Log](#tip-log).
-- `POST /webhooks/twilio/tip-status` - Delivery report of a text sent from the tip number (`?messageId=`). Signature checked.
 
 ## Multi-Tenancy Architecture
 
@@ -594,7 +592,6 @@ Organization (root entity)
 - **Action** - org-scoped task/reply row with polymorphic owner. Exactly one of `caseId` or `leadId` is populated (DB CHECK). Fields: type (`VERIFY_DOCS`, `AI_FAILED`, `BLURRY_DETECTED`, `READY_FOR_ENTRY`, `REMINDER_DUE`, `CLIENT_REPLIED`, `LEAD_REPLIED`), priority, assignedToId, isCompleted, completedAt, title, description, metadata, scheduledFor. `assignedToId` must point to an active same-org Staff; client reply metadata may include bounded previews, while lead reply metadata strips previews.
 - **Lead** - Marketing lead capture. Fields: id (cuid), firstName, lastName, phone (unique per org + organizationId), email, businessName, status (NEW|SENT|CONTACTED|CONVERTED|LOST), campaignTag (renamed from source; eventSlug or null), tags (String[] for categorization, auto-populated from campaignTag on creation), notes (5KB max), organizationId FK, convertedToId FK (Client, null if not converted), createdAt/updatedAt. Indexes: organizationId+status, organizationId+phone, tags (GIN). Phase 02 Marketing API Complete. Phase 01 Tag-Based Categorization Added.
 - **SmsSendLog** - Audit trail for SMS to leads. Fields: id (cuid), message, status (SENT|DELIVERED|UNDELIVERED|FAILED), twilioSid (optional), error (optional), sentAt timestamp, createdAt/updatedAt. Relations: leadId FK, sentById FK (Staff), organizationId FK. Used by bulk-sms endpoints to track per-message delivery and drive `latestSms` summaries. Phase 02 Marketing API Complete.
-- **Tip Log models** (`TipLog`, `TipWorkplace`, `TipEntry`, `TipEntryRevision`, `TipSmsMessage`, `TipSmsSession`, `TipPhoneOptOut`, `TipReminder`, `TipYear`, `TipYearFormerSignature`, `TipSalonReport`) - see [Tip Log](#tip-log). `Organization.tipPhoneNumber` holds the tip number.
 
 **Phase 02 Types (Document Upload Notification & Intake Form):**
 - **ClientUploads** - Type: `{ newCount: number, totalCount: number, latestAt: string | null }`. Per-client upload tracking based on DocumentView records. `newCount` = images without DocumentView record (unviewed). `totalCount` = all images in client's cases. `latestAt` = most recent image createdAt serialized for API clients. Included in GET /clients response via aggregation query.
@@ -2668,59 +2665,6 @@ React/TanStack Router public checkout flow. Validates token → displays amount 
 - PORTAL: Magic link portal messages
 - SYSTEM: Automated notifications
 - CALL: Twilio call records with recordings
-
-## Tip Log
-
-Nail techs log their daily tips by text or on a personal page. Owners: routes in `apps/api/src/routes/tip-log/`, webhooks in `apps/api/src/routes/webhooks/twilio-tip.ts`, jobs `apps/api/src/jobs/process-tip-sms.ts` and `send-tip-reminders.ts`, logic in `apps/api/src/services/tip-log/`, models `Tip*` in `packages/db/prisma/schema.prisma`. How people use it: `docs/tip-log-guide.md`.
-
-**Why the tip number is apart from the inbox:**
-- Each organization has its own tip number (`Organization.tipPhoneNumber`, entered by an administrator in Settings -> Organization; it cannot be the office number).
-- Nothing from it enters `Message`, `Conversation` or `Action`, and it never creates clients.
-- STOP applies to the whole number, so it is stored per organization and phone (`TipPhoneOptOut`). On the office number the same rule would end client chats.
-
-**Text flow:**
-1. `POST /webhooks/twilio/tip-sms` checks the Twilio signature and stores a `TipSmsMessage`.
-2. Inngest event `tip-sms/received` starts job `process-tip-sms`. One text at a time per phone, in the order received.
-3. Fixed rules read the text first. Gemini is used only for free text, and its answer is checked again and always confirmed by the tech before anything is saved.
-4. The reply is sent at most once per text. Delivery reports come back on `/webhooks/twilio/tip-status`.
-
-**Job `send-tip-reminders`** (every 15 minutes; constants in `tip-reminder-selection.ts` and `tip-monthly-summary.ts`):
-- Runs only with `NODE_ENV=production`.
-- First hands over texts nobody handled for 2 minutes, even when reminders are off (`TIP_LOG_REMINDERS_ENABLED`, see README).
-- Daily reminder at the tech's chosen time while today is not logged. After 3 unanswered days: weekly, on Sunday. After 4 unanswered weeks: none, until the tech is active again.
-- Nothing from 21:00 local time. A later chosen time is served by the 20:45 run.
-- Monthly summary of last month on day 1 at 10:00 local; days 2 and 3 catch up.
-- Signature text (`tip-signature-reminder.ts`, kind `YEAR_SIGN`): one per year, January 5 to 31, in the morning (at 10:00, or at the reminder time when that is earlier), when last year has tips, is not signed and not closed. It replaces that day's reminder and follows the same rules: reminders must be on, and it stays away from a phone that answered none of the 3 daily and 4 weekly reminders.
-
-**Tables:**
-- `TipLog` - one per client; phone, timezone, reminder settings, access token. The phone is not unique (couples share one).
-- `TipWorkplace` - a salon of the tech.
-- `TipEntry` - cash and card as `Decimal`, one per workplace and calendar day of the tech.
-- `TipEntryRevision` - append-only history; no foreign key to the entry, so it outlives a deleted entry.
-- `TipSmsMessage`, `TipSmsSession` - texts in and out, and the question waiting for an answer, per phone.
-- `TipPhoneOptOut` - STOP per organization and phone.
-- `TipReminder` - one row per log, day and kind; prevents double sends.
-- `TipYear` - closing a year (lock) and the signature of the tech that counts now: name, drawing (private storage under `clients/<clientId>/tip-log/signatures/`), IP, totals, and a hash of every day of the year.
-- `TipYearFormerSignature` - history. Any change to a day of a signed year (tech, text or staff) moves the signature here with who changed it; the year is then unsigned. Done in `tip-day-transaction.ts` under the lock of the year.
-- `TipSalonReport` - append-only record of each report the tech opened to share.
-
-**Public API `/public/tips/:token`** (no login):
-- Endpoints: `GET /`, `PUT` and `DELETE /entries/:date`, `PATCH /settings`, `POST /accept`, `GET /reports/:period/pdf`, `POST /reports/:period/shares`, `PUT /workplaces/:workplaceId/name`, `GET /years/:year` (review before signing), `POST /years/:year/signature`, `GET /years/:year/xlsx` and `/pdf` (this and last year, limited per link).
-- Signing: from December 31 of the year, or earlier when the tech says they stopped working; the first signed year is 2027 (`tip-year-signature.ts`). The request carries a `version` hash of the days the tech saw; if a day changed meanwhile it answers 409. Signing and closing take the lock of the year exclusively, day changes take it shared, so a year holds still while it is signed. A closed year can still be signed. If the drawing cannot be stored nothing is signed.
-- Year files (`tip-year-export.ts`, `tip-export-*`): Excel and PDF. PDFs are rendered one at a time (`tip-pdf-queue.ts`).
-- The link is a tip-log access token, not a `MagicLink`. Unknown or malformed links all return the same 404.
-- Rate limits: 60 requests per minute per link, and 300 per minute per address. The address limit applies only with `TRUST_PROXY_HEADERS=true`; without a trusted proxy every visitor looks the same.
-- The token never reaches the logs: `apps/api/src/lib/request-log.ts` hides it in request log lines.
-- Portal page `/tips/<token>`; its response headers (no cache, no referrer, noindex) are set in `apps/portal/vercel.json`.
-
-**Staff API `/tip-logs`** (`apps/api/src/routes/tip-log/staff.ts` owns the endpoint list):
-- Every query is scoped by organization and `buildClientScopeFilter`, so staff see only the tip logs of clients they may see. Unseen logs return 404.
-- Covers the list, sign-up requests, a client's Tips tab, enrolling a client, settings, pause/resume/replace link, invite by text, entries by date, history, report PDF, workplaces, closing or reopening a year, and the whole year as Excel or PDF (`GET /:tipLogId/years/:year/xlsx|pdf`, also for years the tech can no longer open). The tip log response includes who signed and the earlier signatures; the drawing is only inside the PDF, and its storage key is never returned.
-- `GET /clients` accepts a `phone` filter (10 digits, exact match).
-- Reopening a closed year is limited to admins and managers; closing is open to all staff.
-- The list also returns `recentUse` for the last 14 days: days logged out of days expected (up to yesterday), and texts understood the first time. Texts of a shared phone that cannot be told apart count for each tech on it, and once in the total. Computed in `apps/api/src/services/tip-log/tip-recent-use.ts`; the number of queries is fixed whatever the list length.
-
-**Deploy order:** API before or together with portal and workspace; the pages call endpoints an older API does not have.
 
 ## Deployment Architecture
 
